@@ -11,7 +11,7 @@ const oriya = Noto_Sans_Oriya({ variable: "--font-oriya", subsets: ["oriya"], we
 const oriyaSerif = Noto_Serif_Oriya({ variable: "--font-oriya-serif", subsets: ["oriya"], weight: ["500", "600"] });
 
 export const metadata: Metadata = {
-  title: "Yojana Saathi — find the government schemes you can get",
+  title: "Yojana Vaani — find the government schemes you can get",
   description:
     "Speak in Hindi, English or Odia and find out which Odisha and central government schemes you qualify for, and what documents to carry.",
 };

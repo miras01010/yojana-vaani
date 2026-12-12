@@ -1,9 +1,11 @@
-# Yojana Saathi
+# Yojana Vaani
 
 **Speak about your life, hear which government schemes you can get.**
 A voice assistant for people in Odisha. You speak in Hindi or English (or type in Odia), and it
-tells you which Odisha and central government schemes you are likely eligible for, why, which
-documents to carry and where to apply. Answers are shown in English, Hindi or Odia.
+tells you which Odisha and central government schemes you are likely eligible for, and why.
+Answers are shown and spoken in English, Hindi or Odia. At the end it builds **your application
+plan**: one checklist of papers for all your schemes and where to go for each, to print, send on
+WhatsApp or listen to.
 
 Built solo for **HackOdisha 6.0**.
 

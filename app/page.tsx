@@ -210,8 +210,8 @@ export default function Home() {
           <div className="hov-spin flex items-center gap-3">
             <Seal size={46} />
             <div>
-              <div className="font-num text-[22px] font-semibold leading-tight tracking-tight">Yojana Saathi</div>
-              <div className="font-deva-display text-[15px] text-[#d8c8a6]">योजना साथी · ଯୋଜନା ସାଥୀ</div>
+              <div className="font-num text-[22px] font-semibold leading-tight tracking-tight">Yojana Vaani</div>
+              <div className="font-deva-display text-[15px] text-[#d8c8a6]">योजना वाणी · ଯୋଜନା ବାଣୀ</div>
             </div>
           </div>
           <div
@@ -571,7 +571,7 @@ export default function Home() {
         <div className="ikat ikat-reverse" aria-hidden />
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-7 text-[15px] sm:px-8">
           <div>
-            <span className="font-num font-semibold text-cream">Yojana Saathi</span> · {t.footer}
+            <span className="font-num font-semibold text-cream">Yojana Vaani</span> · {t.footer}
           </div>
           <button type="button" onClick={() => setShowDetails((v) => !v)} aria-expanded={showDetails} className="uline text-turmeric">
             {t.howItWorks}

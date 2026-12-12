@@ -161,7 +161,7 @@ const end = (lang: Language) => (lang === "en" ? "." : "।");
 /** Plain text for WhatsApp. */
 export function planText(plan: Plan, lang: Language): string {
   const t = PLAN_T[lang];
-  const lines = [`*${t.title}* (Yojana Saathi)`, "", `*${t.docs}*`, ...plan.docs.map((d) => `☐ ${d.label}`), "", `*${t.where}*`];
+  const lines = [`*${t.title}* (Yojana Vaani)`, "", `*${t.docs}*`, ...plan.docs.map((d) => `☐ ${d.label}`), "", `*${t.where}*`];
   for (const p of plan.places) lines.push(`• ${p.label}: ${p.schemes.map((s) => s.name).join(", ")}`);
   lines.push("", t.tip);
   return lines.join("\n");
