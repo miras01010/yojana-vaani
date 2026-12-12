@@ -135,3 +135,57 @@ describe("inRightScript", () => {
     expect(inRightScript("You can get PM-KISAN", "en")).toBe(true);
   });
 });
+
+describe("schemes added on 12 Dec 2026", () => {
+  const worker: Profile = { occupation: "landless_labourer", age: 30, annual_family_income: 90000, income_tax_payer: false, govt_employee: false };
+
+  it("farmers get Kisan Credit Card and crop insurance; others do not", () => {
+    expect(statusOf({ occupation: "farmer" }, "kcc")).toBe("eligible");
+    expect(statusOf({ occupation: "farmer" }, "pmfby")).toBe("eligible");
+    expect(statusOf({ occupation: "salaried" }, "kcc")).toBe("not_eligible");
+  });
+
+  it("a young low-income worker gets e-Shram and the Shram Yogi pension", () => {
+    expect(statusOf(worker, "eshram")).toBe("eligible");
+    expect(statusOf(worker, "pm-sym")).toBe("eligible");
+  });
+
+  it("Shram Yogi pension stops at age 40 and at ₹15,000 a month", () => {
+    expect(statusOf({ ...worker, age: 41 }, "pm-sym")).toBe("not_eligible");
+    expect(statusOf({ ...worker, annual_family_income: 200000 }, "pm-sym")).toBe("not_eligible");
+  });
+
+  it("e-Shram excludes tax payers and salaried staff", () => {
+    expect(statusOf({ ...worker, income_tax_payer: true }, "eshram")).toBe("not_eligible");
+    expect(statusOf({ ...worker, occupation: "salaried" }, "eshram")).toBe("not_eligible");
+  });
+
+  it("Mudra is for adults running a small business", () => {
+    expect(statusOf({ occupation: "self_employed", age: 25 }, "mudra")).toBe("eligible");
+    expect(statusOf({ occupation: "farmer", age: 25 }, "mudra")).toBe("not_eligible");
+  });
+
+  it("Surya Ghar needs a pucca house", () => {
+    expect(statusOf({ house_type: "pucca" }, "pm-surya-ghar")).toBe("eligible");
+    expect(statusOf({ house_type: "kutcha" }, "pm-surya-ghar")).toBe("not_eligible");
+  });
+
+  it("MAMATA-PMMVY: pregnant woman with a ration card or SC/ST, not a better-off family without either", () => {
+    const mother: Profile = { gender: "female", is_pregnant: true, govt_employee: false };
+    expect(statusOf({ ...mother, has_ration_card: true }, "pmmvy")).toBe("eligible");
+    expect(statusOf({ ...mother, caste_category: "st" }, "pmmvy")).toBe("eligible");
+    expect(
+      statusOf({ ...mother, has_ration_card: false, caste_category: "general", disability_percent: 0, annual_family_income: 1200000 }, "pmmvy"),
+    ).toBe("not_eligible");
+  });
+
+  it("a well-off urban officer with no bank account matches nothing", () => {
+    const officer: Profile = {
+      age: 35, gender: "male", odisha_resident: true, area: "urban", occupation: "salaried", land_acres: 0,
+      annual_family_income: 1800000, has_ration_card: false, income_tax_payer: true, govt_employee: true,
+      has_bank_account: false, has_lpg_connection: true, house_type: "kutcha", is_widow: false, is_pregnant: false,
+      disability_percent: 0, caste_category: "general",
+    };
+    expect(checkAll(officer).filter((r) => r.status !== "not_eligible").map((r) => r.scheme.id)).toEqual([]);
+  });
+});

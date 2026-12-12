@@ -16,7 +16,7 @@ voice ──► Gnani speech-to-text ──► text
             Gemini via Prune: pull out facts as JSON (age, occupation, land, income…)
                                    │
                                    ▼
-            Rules engine (plain code): checks 15 schemes, ✓ / ✗ / ? for every condition
+            Rules engine (plain code): checks 21 schemes, ✓ / ✗ / ? for every condition
                                    │
                                    ▼
             Gemini via Prune: explain the result in the chosen language, ask ONE follow-up
@@ -35,16 +35,47 @@ information" and the app asks the one question that settles the most schemes.
 | Track | How it is used |
 |---|---|
 | **Prune** | Every AI call goes through Prune's gateway. The Gemini key lives in Prune's vault, not in this app. The page shows Prune's receipt: cache hits, model routing, tokens/cost saved, masked personal data and the signed receipt. |
-| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Odia is spoken with Sarvam's Bulbul, because Gnani has no Odia voice yet. |
+| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Odia can be spoken with Sarvam's Bulbul (optional key), because Gnani has no Odia voice yet. |
 | **ArgosX** | Security: keys only on the server, input validation (zod), rate limiting, personal-data masking before any AI call, strict security headers (CSP, HSTS, frame denial, microphone-only permissions). |
-| **Adaption** | *(in progress)* a small model specialized for extracting profiles from Indian-language speech. |
+| **Adaption** | We fine-tuned **Qwen3.5-2B** with Adaption's AutoScientist to turn a person's message (Hindi, Odia, English, Hinglish) into the 17 eligibility facts. Field accuracy went from **19.8% to 86.0%**. Results below. |
 
-## Schemes covered
+## Custom model (Adaption)
 
-PM-KISAN, CM-KISAN (farmers and landless households), Subhadra Yojana, Madhu Babu Pension,
-Gopabandhu Jan Arogya Yojana, Ayushman Bharat PM-JAY (70+), PM Ujjwala, PM Awas Yojana –
-Gramin, PM Matru Vandana, Atal Pension, PM Jeevan Jyoti Bima, PM Suraksha Bima, Post-Matric
-Scholarship (SC/ST), PM Vishwakarma.
+**Task:** read one message and return the eligibility facts as JSON, e.g.
+"रायगड़ा की रहने वाली हूँ, विधवा हूँ, उम्र पचास साल…" → `{"age":50,"gender":"female","is_widow":true,…}`.
+
+**Training:** 1,068 examples in Hindi, Odia, English, Hinglish and mixed speech, generated and then
+cleaned (we removed 221 gender labels the message did not actually state). Adaption's AutoScientist
+ran 2 rounds, picked LoRA rank 16, 3 epochs, learning rate 1e-4, and reached an **80.9% win rate**
+against its 70% target (about 37 minutes).
+
+**Test:** 58 held-out messages the model never saw, scored field by field. The trained adapter was
+run on a free Colab T4 GPU ([notebook](scripts/score_adaption_model.ipynb)), because Adaption does
+not host fine-tuned models for inference. Gemini was scored on the same rows through the app's own code.
+
+| Model | Every field right | Field accuracy (F1) | Time per message |
+|---|---|---|---|
+| Qwen3.5-2B, no training | 0.0% | 19.8% | 4.0 s (T4) |
+| **Qwen3.5-2B + Adaption fine-tune** | **34.5%** | **86.0%** | **2.8 s (T4)** |
+| Gemini Flash family via Prune (3.5 Flash Lite, falling back to 2.5 on rate limits) | 64.3% | 95.5% | ~3–10 s (API) |
+
+Before training, the base model invented its own field names (`spouse_status`, `urban_residence`)
+and mistook a district for the person's name. After training it uses our schema in every answer.
+Its remaining mistakes are mostly guessing rural/urban or gender when the message does not say,
+and reading Hindi number words ("तिरसठ" as 62 instead of 63). More training rows of exactly those
+kinds are the next step. The live app still uses Gemini; the 2B model is a 4 GB, offline-capable option
+for a CSC kiosk or a low-cost deployment.
+
+## Schemes covered (21)
+
+**Odisha:** CM-KISAN (farmers and landless households), Subhadra Yojana, Madhu Babu Pension,
+Gopabandhu Jan Arogya Yojana, MAMATA-PMMVY (maternity).
+**Central:** PM-KISAN, Kisan Credit Card, PM Fasal Bima, Ayushman Bharat PM-JAY (70+), PM Ujjwala,
+PM Awas Yojana – Gramin, PM Surya Ghar, Atal Pension, PM Shram Yogi Maandhan, e-Shram, PM Jeevan
+Jyoti Bima, PM Suraksha Bima, Post-Matric Scholarship (SC/ST), PM Vishwakarma, PM Mudra.
+
+If nothing fits, the app says so and links to the government's myScheme portal and the nearest
+Common Service Centre.
 
 Criteria are simplified for a first check. Where public sources disagree, the app shows a
 warning on the card. The office that runs each scheme makes the final decision.

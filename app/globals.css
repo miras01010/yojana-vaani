@@ -1,16 +1,29 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-latin), var(--font-deva), var(--font-oriya), system-ui, sans-serif;
-  --color-paper: #fbf7f0;
-  --color-ink: #1f2933;
-  --color-muted: #5b6470;
-  --color-line: #e7dfd2;
-  --color-brand: #0f766e;
-  --color-brand-dark: #115e59;
-  --color-accent: #d97706;
-  --color-good: #15803d;
-  --color-bad: #b91c1c;
+  --font-sans: var(--font-mukta), var(--font-oriya), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), var(--font-tiro), var(--font-oriya-serif), serif;
+  --font-deva-display: var(--font-tiro), var(--font-oriya-serif), serif;
+  --font-num: var(--font-fraunces), serif;
+
+  --color-paper: #f6eedd;
+  --color-card: #fffbf2;
+  --color-sand: #efe1c3;
+  --color-sand-line: #e0c48a;
+  --color-ink: #221a12;
+  --color-muted: #5e5245;
+  --color-line: #e6d9be;
+  --color-indigo: #1c2450;
+  --color-indigo-soft: #e4e7f3;
+  --color-sindoor: #9a2e1c;
+  --color-sindoor-soft: #f6e3de;
+  --color-turmeric: #e0a63a;
+  --color-turmeric-soft: #fbefd5;
+  --color-cream: #f7efdf;
+  --color-good: #1f5a3e;
+  --color-good-soft: #e3efe7;
+  --color-bad: #b23a26;
+  --color-accent: #b7791f;
 }
 
 body {
@@ -19,19 +32,105 @@ body {
   font-family: var(--font-sans);
 }
 
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.45); }
-  70% { box-shadow: 0 0 0 18px rgba(185, 28, 28, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0); }
-}
-.recording { animation: pulse-ring 1.4s ease-out infinite; }
+.num { font-variant-numeric: tabular-nums lining-nums; }
 
-@keyframes rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+/* Sambalpuri ikat band */
+.ikat {
+  position: relative;
+  overflow: hidden;
+  height: 18px;
+  background: #1c2450 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='18'%3E%3Cpath d='M18 1 L28 9 L18 17 L8 9 Z' fill='%239A2E1C'/%3E%3Cpath d='M18 5 L23 9 L18 13 L13 9 Z' fill='%23E0A63A'/%3E%3Ccircle cx='0' cy='9' r='2.2' fill='%23F7EFDF'/%3E%3Ccircle cx='36' cy='9' r='2.2' fill='%23F7EFDF'/%3E%3C/svg%3E") repeat-x;
+  animation: ikat-scroll 9s linear infinite;
 }
-.rise { animation: rise 0.25s ease-out both; }
+.ikat-reverse { animation-direction: reverse; }
+/* A band of light that sweeps along the weave, like silk catching the sun. */
+.ikat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 236, 190, 0.55) 50%, transparent 100%);
+  transform: translateX(-120%);
+  animation: ikat-shine 5.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  mix-blend-mode: screen;
+}
+@keyframes ikat-scroll { from { background-position-x: 0; } to { background-position-x: 36px; } }
+@keyframes ikat-shine { 0%, 15% { transform: translateX(-120%); } 85%, 100% { transform: translateX(320%); } }
+
+/* Hover motion: small, quick, and only where a pointer can hover. */
+@media (hover: hover) {
+  .hov { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms, background-color 160ms, border-color 160ms; }
+  .hov:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(40, 26, 10, 0.12); }
+  .hov-pop { transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .hov-pop:hover { transform: scale(1.06); }
+  .hov-nudge { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms, background-color 160ms; }
+  .hov-nudge:hover { transform: translateX(4px); }
+  .hov-spin svg, .hov-spin { transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .hov-spin:hover svg, .hov-spin:hover.seal { transform: rotate(90deg); }
+  .step:hover .step-num { transform: scale(1.12) rotate(-8deg); background: #9a2e1c; }
+  .step-num { transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms; }
+  .floaty:hover { animation-play-state: paused; }
+  .floaty > * { transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .floaty:hover > * { transform: scale(1.06); }
+  .art-frame img { transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .lift:hover .art-frame img { transform: scale(1.08) translateY(-2px); }
+  .lift:hover .stamp-wrap { transform: rotate(6deg) scale(1.05); }
+  .stamp-wrap { transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .uline { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 250ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms; text-decoration: none; }
+  .uline:hover { background-size: 100% 1.5px; }
+  .arrow-go svg { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .arrow-go:hover svg { transform: translateX(4px); }
+}
+.hero-scrim { background: linear-gradient(180deg, rgba(250, 241, 220, 0.94) 0%, rgba(250, 241, 220, 0.86) 60%, rgba(250, 241, 220, 0.3) 100%); }
+@media (min-width: 1024px) {
+  .hero-scrim { background: linear-gradient(90deg, rgba(250, 241, 220, 0.95) 0%, rgba(250, 241, 220, 0.82) 36%, rgba(250, 241, 220, 0) 60%); }
+}
+.dotted-paper {
+  background-image: radial-gradient(rgba(224, 166, 58, 0.16) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.dash-rule { background: repeating-linear-gradient(90deg, #e0a63a 0 10px, transparent 10px 16px); }
+
+button, a { transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms; }
+button:not(:disabled):active { transform: scale(0.97); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #e0a63a; outline-offset: 3px; }
+
+@keyframes drift { from { transform: scale(1.02) translateX(0); } to { transform: scale(1.09) translateX(-18px); } }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes ring { 0% { transform: scale(1); opacity: 0.55; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes stamp {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.8); }
+  70% { opacity: 0.95; transform: rotate(-14deg) scale(0.94); }
+  100% { opacity: 0.9; transform: rotate(-14deg) scale(1); }
+}
+@keyframes wave { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes sheen { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes dots { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+
+.drift { animation: drift 22s ease-in-out infinite alternate; }
+.floaty { animation: floaty 5s ease-in-out infinite; }
+.ring { animation: ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.rise { animation: rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stamp { animation: stamp 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bar { transform-origin: center; animation: wave 900ms ease-in-out infinite; }
+.sway { transform-origin: 50% 100%; animation: sway 4s ease-in-out infinite; }
+.dot { animation: dots 1.2s ease-in-out infinite; }
+.sheen {
+  background: linear-gradient(100deg, #9a2e1c 0%, #9a2e1c 40%, #d9733b 50%, #9a2e1c 60%, #9a2e1c 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sheen 4s linear infinite;
+}
+.lift { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(60, 40, 20, 0.14); }
 
 @media (prefers-reduced-motion: reduce) {
-  .recording, .rise { animation: none; }
+  .drift, .floaty, .ring, .rise, .stamp, .bar, .sway, .dot, .sheen, .ikat, .ikat::after { animation: none; }
+  .ikat::after { display: none; }
+  .sheen { color: #9a2e1c; }
+  .lift:hover { transform: none; }
 }

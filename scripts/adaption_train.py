@@ -36,7 +36,9 @@ def upload() -> None:
         processing_mode="raw",
         column_mapping={"prompt": "prompt", "completion": "completion"},
     )
-    save(dataset_id=ds.dataset_id)
+    # A new dataset starts a fresh history: forget the previous run.
+    old = state()
+    STATE.write_text(json.dumps({"dataset_id": ds.dataset_id, "previous": old}, indent=2))
     print("uploaded, dataset", ds.dataset_id)
     while True:
         st = client.datasets.get_status(ds.dataset_id)
@@ -57,7 +59,7 @@ def train(model: str, voucher: str | None) -> None:
         model=model,
         training_method="instruction",
         max_iterations=2,
-        idempotency_key="yojana-saathi-extract-v1",
+        idempotency_key=f"yojana-saathi-{s['dataset_id']}",
     )
     if voucher:
         kwargs["voucher"] = voucher

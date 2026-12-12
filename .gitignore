@@ -47,3 +47,4 @@ next-env.d.ts
 /data/*.log
 /data/*.json
 __pycache__/
+/data/*.orig

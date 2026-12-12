@@ -58,6 +58,7 @@ export async function POST(req: Request) {
         level: r.scheme.level,
         category: r.scheme.category,
         benefit: r.scheme.benefit,
+        yearlyCash: r.scheme.yearlyCash ?? null,
         documents: r.scheme.documents,
         howToApply: r.scheme.howToApply,
         sourceUrl: r.scheme.sourceUrl,

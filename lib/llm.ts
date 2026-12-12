@@ -37,25 +37,57 @@ function getClient() {
   client ??= new OpenAI({
     apiKey: process.env.PRUNE_API_KEY,
     baseURL: process.env.PRUNE_BASE_URL || "https://api.withprune.com/v1",
-    timeout: 30_000,
-    maxRetries: 1,
+    timeout: 25_000,
+    // No SDK retries: on a rate limit we move to the next model instead of waiting.
+    maxRetries: 0,
   });
   return client;
 }
-const MODEL = () => process.env.PRUNE_MODEL || "gemini-2.5-flash";
+/**
+ * Models to try, in order. Each Gemini model has its own free-tier quota, so when Google
+ * rate-limits one (HTTP 429) the next one usually still works. PRUNE_MODEL, if set, goes first.
+ */
+export function modelChain(): string[] {
+  const preferred = process.env.PRUNE_MODEL?.trim();
+  const chain = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash"];
+  return preferred ? [preferred, ...chain.filter((m) => m !== preferred)] : chain;
+}
 
-async function chat(step: PruneReceipt["step"], system: string, user: string, json: boolean, maxTokens: number) {
+function isRateLimit(err: unknown) {
+  return typeof err === "object" && err !== null && (err as { status?: number }).status === 429;
+}
+
+async function chat(
+  step: PruneReceipt["step"],
+  system: string,
+  user: string,
+  json: boolean,
+  maxTokens: number,
+  opts: { noCache?: boolean } = {},
+) {
   const started = Date.now();
-  const res = await getClient().chat.completions.create({
-    model: MODEL(),
-    temperature: 0,
-    max_tokens: maxTokens,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    ...(json ? { response_format: { type: "json_object" as const } } : {}),
-  });
+  let res: unknown;
+  let lastErr: unknown;
+  for (const model of modelChain()) {
+    try {
+      res = await getClient().chat.completions.create({
+        model,
+        temperature: 0,
+        max_tokens: maxTokens,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        ...(json ? { response_format: { type: "json_object" as const } } : {}),
+      }, opts.noCache ? { headers: { "X-Prune-Cache": "off" } } : undefined);
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (!isRateLimit(err)) throw err;
+      console.warn(`${model} is rate-limited, trying the next model`);
+    }
+  }
+  if (res === undefined) throw lastErr;
   // Prune adds its receipt as an extra field on the response.
   const raw = res as unknown as GatewayResponse;
   const meta = raw.prune_metadata ?? {};
@@ -104,6 +136,21 @@ function parseJsonObject(text: string): unknown {
   }
 }
 
+/**
+ * Run an extraction call. Gemini's thinking counts against max_tokens and can leave the answer
+ * empty; the gateway may then cache that empty answer. If we get nothing usable back, ask once
+ * more with the cache bypassed.
+ */
+async function extractCall(system: string, user: string) {
+  let { text, receipt } = await chat("extract", system, user, true, 4096);
+  let parsed = parseJsonObject(text);
+  if (!parsed || typeof parsed !== "object" || Object.keys(parsed).length === 0) {
+    ({ text, receipt } = await chat("extract", system, user, true, 4096, { noCache: true }));
+    parsed = parseJsonObject(text);
+  }
+  return { parsed, receipt };
+}
+
 /** Step 1: pull profile details out of what the person said. */
 export async function extractProfile(utterance: string, known: Profile) {
   if (isMock()) return { profile: mockExtract(utterance), receipt: mockReceipt("extract") };
@@ -115,8 +162,8 @@ Never guess. Leave out anything not stated. Use the exact enum values.
 Fields:
 ${FIELD_GUIDE}`;
   const user = JSON.stringify({ already_known: known, message: utterance });
-  const { text, receipt } = await chat("extract", system, user, true, 1024);
-  return { profile: cleanProfile(parseJsonObject(text)), receipt };
+  const { parsed, receipt } = await extractCall(system, user);
+  return { profile: cleanProfile(parsed), receipt };
 }
 
 /** Same as extractProfile, but tells the AI which question the person is answering. */
@@ -134,8 +181,8 @@ Never guess anything else. Use the exact enum values.
 
 Fields:
 ${FIELD_GUIDE}`;
-  const { text, receipt } = await chat("extract", system, JSON.stringify({ already_known: known, message: utterance }), true, 1024);
-  return { profile: fillPairedAnswer(cleanProfile(parseJsonObject(text)), lastQuestion), receipt };
+  const { parsed, receipt } = await extractCall(system, JSON.stringify({ already_known: known, message: utterance }));
+  return { profile: fillPairedAnswer(cleanProfile(parsed), lastQuestion), receipt };
 }
 
 /** Government job and income tax are asked as one question, so a "no" answers both. */
@@ -176,6 +223,9 @@ export async function writeReply(
       condition: x.unknown[0].openConditions.join(" or "),
     })),
     next_question: followUp ? QUESTION_HINTS[followUp] : null,
+    // Nothing fits and there is nothing left to ask: say so plainly and point to where else to look.
+    no_match: allEligible.length === 0 && likely.length === 0 && !followUp,
+    schemes_checked: results.length,
   };
 
   if (isMock()) return { text: mockReply(language, facts), receipt: mockReceipt("reply") };
@@ -192,8 +242,10 @@ Do not repeat schemes already mentioned earlier.
 If "likely_if_condition_met" is non-empty, mention them as "you can probably get X, if <condition>".
 NEVER say that you cannot find or cannot tell any scheme yet, and never apologise for asking questions.
 If "next_question" is set, end with that one question, phrased naturally. Do not ask anything else.
-If there is nothing new, nothing likely and no question, briefly say the schemes shown on screen are the ones that match, and suggest the block office or a Common Service Centre to apply.`;
-  let { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 1024);
+If "no_match" is true: kindly and plainly say that none of the "schemes_checked" schemes we check fits right now (say the number). Do not invent any other scheme. Suggest the government website myScheme, which lists many more schemes (in English write myscheme.gov.in; in Hindi or Odia write the name in that script, माईस्कीम / ମାଇସ୍କିମ୍, without the web address, because the link is shown on screen), or the nearest Common Service Centre or block office, where staff can check other schemes. Keep it hopeful, not apologetic.
+Otherwise, if there is nothing new, nothing likely and no question, briefly say the schemes shown on screen are the ones that match, and suggest the block office or a Common Service Centre to apply.`;
+  let { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 2048);
+  if (!text.trim()) ({ text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 2048, { noCache: true }));
   // Fast models sometimes write Hindi/Odia in English letters. Check the script and retry
   // up to twice; the second retry is worded differently so the gateway cache can't return
   // the same reply. Keep whichever attempt has the fewest English letters.
@@ -203,7 +255,7 @@ If there is nothing new, nothing likely and no question, briefly say the schemes
       `${system}\nIMPORTANT (attempt ${attempt + 1}): the previous answer contained English (Latin) letters. Write the entire reply in ${SCRIPT_NAME[language]} script only, scheme names included.`,
       JSON.stringify(facts),
       false,
-      1024,
+      2048,
     );
     if (!text || latinShare(retry.text, language) < latinShare(text, language)) ({ text, receipt } = retry);
   }
@@ -292,8 +344,13 @@ function mockAnswer(t: string, lastQuestion?: ProfileField): Profile {
 
 function mockReply(
   language: Language,
-  facts: { newly_eligible: { name: string }[]; likely_if_condition_met: { name: string }[]; next_question: string | null },
+  facts: { newly_eligible: { name: string }[]; likely_if_condition_met: { name: string }[]; next_question: string | null; no_match: boolean },
 ) {
+  if (facts.no_match) {
+    return language === "hi"
+      ? "अभी हमारी जाँची गई योजनाओं में से कोई आप पर लागू नहीं होती। myscheme.gov.in या नज़दीकी कॉमन सर्विस सेंटर पर और योजनाएँ देखें।"
+      : "[demo mode] None of the schemes we check fits you right now. Try myscheme.gov.in or your nearest Common Service Centre.";
+  }
   const names = [...facts.newly_eligible, ...facts.likely_if_condition_met].map((e) => e.name).join(", ");
   if (language === "hi") {
     const a = names ? `आप इन योजनाओं के लिए पात्र लगते हैं: ${names}.` : "";

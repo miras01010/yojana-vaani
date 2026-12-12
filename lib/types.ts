@@ -55,6 +55,8 @@ export interface Scheme {
   level: "Odisha" | "Central";
   category: "farmers" | "women" | "health" | "pension" | "housing" | "insurance" | "education" | "livelihood";
   benefit: string;
+  /** Cash paid straight to the bank each year, when the scheme pays a fixed yearly amount. */
+  yearlyCash?: number;
   rules: Rule[];
   documents: string[];
   howToApply: string;
