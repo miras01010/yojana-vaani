@@ -85,6 +85,11 @@ export interface Plan {
   places: { key: PlaceKey; label: string; schemes: PlanScheme[] }[];
 }
 
+/** A document name in the chosen language, or the original text if it isn't one we know. */
+export function docLabel(raw: string, lang: Language): string {
+  return DOCS.find((x) => x.test.test(raw))?.label[lang] ?? raw;
+}
+
 export function buildPlan(schemes: PlanScheme[], lang: Language): Plan {
   const docs = new Map<string, PlanDoc>();
   for (const s of schemes) {

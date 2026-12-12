@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { docLabel } from "@/lib/apply-plan";
 import { howToApplyIn } from "@/lib/apply-text";
 import type { Language } from "@/lib/types";
 
@@ -189,7 +190,7 @@ export function SchemeCard({
             <h4 className="font-semibold text-indigo">{t.documents}</h4>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink/85">
               {s.documents.map((d) => (
-                <li key={d}>{d}</li>
+                <li key={d}>{lang === "en" ? d : docLabel(d, lang)}</li>
               ))}
             </ul>
           </div>

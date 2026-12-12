@@ -16,7 +16,7 @@ import {
 import { ApplyPlan } from "./components/ApplyPlan";
 import { PrunePanel } from "./components/PrunePanel";
 import { SchemeCard, type SchemeView } from "./components/SchemeCard";
-import { EXAMPLES, LANG_LABEL, T } from "./ui-text";
+import { EXAMPLES, LANG_LABEL, T, TRICK_EXAMPLE } from "./ui-text";
 
 type Msg = { role: "user" | "bot"; text: string; id: number };
 type Voice = { id: number; state: "loading" | "playing" | "paused" };
@@ -45,6 +45,7 @@ const PROFILE_LABELS: Partial<Record<ProfileField, (v: never) => string>> = {
 export default function Home() {
   const [lang, setLang] = useState<Language>("en");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [showAllMaybe, setShowAllMaybe] = useState(false);
   const [profile, setProfile] = useState<Profile>({});
   const [results, setResults] = useState<SchemeView[]>([]);
   const [lastQuestion, setLastQuestion] = useState<ProfileField | null>(null);
@@ -216,6 +217,7 @@ export default function Home() {
     setMessages([]);
     setProfile({});
     setResults([]);
+    setShowAllMaybe(false);
     setLastQuestion(null);
     setQuestionsAsked(0);
     setNotice(null);
@@ -390,6 +392,15 @@ export default function Home() {
                         </li>
                       ))}
                     </ul>
+                    <p className="mt-4 font-semibold text-sindoor">{t.trick}:</p>
+                    <button
+                      type="button"
+                      onClick={() => send(TRICK_EXAMPLE[lang])}
+                      className="hov-nudge mt-2 w-full rounded-xl border border-dashed border-sindoor/60 bg-card px-3.5 py-2.5 text-left text-[16px] leading-snug hover:bg-sand"
+                    >
+                      “{TRICK_EXAMPLE[lang]}”
+                    </button>
+                    <p className="mt-1.5 text-[13px] text-muted">{t.trickNote}</p>
                   </div>
                 )}
                 {messages.map((m, i) =>
@@ -557,9 +568,19 @@ export default function Home() {
                   <h3 className="font-display mt-2 text-[22px] text-accent">
                     {t.maybe} ({maybe.length})
                   </h3>
-                  {maybe.slice(0, 4).map((s, i) => (
+                  {(showAllMaybe ? maybe : maybe.slice(0, 3)).map((s, i) => (
                     <SchemeCard key={s.id} s={s} t={t} lang={lang} index={eligible.length + i} />
                   ))}
+                  {maybe.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllMaybe((v) => !v)}
+                      aria-expanded={showAllMaybe}
+                      className="hov min-h-[44px] self-start rounded-full border-2 border-indigo px-5 text-[15px] font-semibold text-indigo"
+                    >
+                      {showAllMaybe ? t.showFewer : t.showAll.replace("{n}", String(maybe.length))}
+                    </button>
+                  )}
                 </>
               )}
 

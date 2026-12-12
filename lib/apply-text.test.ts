@@ -35,3 +35,11 @@ describe("how to apply, in Hindi and Odia", () => {
     expect(howToApplyIn("nope", "Apply at a bank.", "or")).toBe("Apply at a bank.");
   });
 });
+
+describe("document names on the cards", () => {
+  it("every document of every scheme has a Hindi and Odia name", async () => {
+    const { docLabel } = await import("./apply-plan");
+    const missing = SCHEMES.flatMap((s) => s.documents.filter((d) => docLabel(d, "or") === d).map((d) => `${s.id}: ${d}`));
+    expect(missing).toEqual([]);
+  });
+});
