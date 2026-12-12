@@ -184,7 +184,7 @@ export async function writeReply(
 Reply in ${LANGUAGE_NAME[language]}. It will be read aloud: no markdown, no lists, no emojis, short sentences, under 50 words.
 Use ONLY the facts given. Never add a scheme, amount, age or rule that is not in the facts.
 Write every rupee amount exactly as in the facts, using digits (for example ₹436, ₹6,000, ₹2 lakh). Never convert amounts to words.
-Translate each "condition" naturally into the reply language without adding anything to it (keep its numbers exact). Never leave English words in a Hindi or Odia reply, except scheme names.
+Translate each "condition" naturally into the reply language without adding anything to it (keep its numbers exact). For Hindi or Odia replies, write EVERYTHING in that script, including scheme names and abbreviations (for example पीएम किसान, सीएम किसान, एनएफएसए / ପିଏମ କିସାନ). No English letters at all; only digits and ₹ may stay as they are.
 Use grammar that matches person_gender. If it is unknown, use gender-neutral phrasing.
 If first_turn is true, start with one short greeting. If first_turn is false, do NOT greet at all; continue the conversation directly.
 If "newly_eligible" is non-empty, name those schemes and their main benefit in a few words.
@@ -194,16 +194,18 @@ NEVER say that you cannot find or cannot tell any scheme yet, and never apologis
 If "next_question" is set, end with that one question, phrased naturally. Do not ask anything else.
 If there is nothing new, nothing likely and no question, briefly say the schemes shown on screen are the ones that match, and suggest the block office or a Common Service Centre to apply.`;
   let { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 1024);
-  // Fast models sometimes write Hindi/Odia in English letters. Check the script and retry once.
-  if (!inRightScript(text, language)) {
+  // Fast models sometimes write Hindi/Odia in English letters. Check the script and retry
+  // up to twice; the second retry is worded differently so the gateway cache can't return
+  // the same reply. Keep whichever attempt has the fewest English letters.
+  for (let attempt = 1; attempt <= 2 && !inRightScript(text, language); attempt++) {
     const retry = await chat(
       "reply",
-      `${system}\nIMPORTANT: Your previous answer used Latin (English) letters. Write the whole reply in ${SCRIPT_NAME[language]} script only.`,
+      `${system}\nIMPORTANT (attempt ${attempt + 1}): the previous answer contained English (Latin) letters. Write the entire reply in ${SCRIPT_NAME[language]} script only, scheme names included.`,
       JSON.stringify(facts),
       false,
       1024,
     );
-    if (inRightScript(retry.text, language) || !text) ({ text, receipt } = retry);
+    if (!text || latinShare(retry.text, language) < latinShare(text, language)) ({ text, receipt } = retry);
   }
   const clean = fixScript(text.trim(), language);
   return { text: firstTurn ? clean : stripGreeting(clean), receipt };
@@ -212,13 +214,18 @@ If there is nothing new, nothing likely and no question, briefly say the schemes
 const SCRIPT_NAME: Record<Language, string> = { en: "Latin", hi: "Devanagari", or: "Odia" };
 const SCRIPT_RANGE: Partial<Record<Language, RegExp>> = { hi: /[\u0900-\u097F]/g, or: /[\u0B00-\u0B7F]/g };
 
-/** True when most letters are in the language's own script (scheme names in English are fine). */
-export function inRightScript(text: string, language: Language): boolean {
+/** Share of letters that are English (Latin), from 0 to 1. */
+export function latinShare(text: string, language: Language): number {
   const range = SCRIPT_RANGE[language];
-  if (!range) return true;
+  if (!range) return 0;
   const native = text.match(range)?.length ?? 0;
   const latin = text.match(/[A-Za-z]/g)?.length ?? 0;
-  return native > latin;
+  return native + latin === 0 ? 0 : latin / (native + latin);
+}
+
+/** True when the reply is (almost) entirely in the language's own script. */
+export function inRightScript(text: string, language: Language): boolean {
+  return latinShare(text, language) <= 0.03;
 }
 
 /**
