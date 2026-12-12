@@ -40,7 +40,7 @@ information" and the app asks the one question that settles the most schemes.
 | **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Gnani has no Odia yet, so Odia goes to Sarvam: Saaras v4 listens and Bulbul v3 speaks. |
 | **ArgosX** | Security: keys only on the server, input validation (zod), rate limiting, personal-data masking before any AI call, strict security headers (CSP, HSTS, frame denial, microphone-only permissions). |
 | **Adaption** | We fine-tuned **Qwen3.5-2B** with Adaption's AutoScientist to turn a person's message (Hindi, Odia, English, Hinglish) into the 17 eligibility facts. Field accuracy went from **19.8% to 86.0%**. Results below. |
-| **Graphify** | The codebase is mapped as a knowledge graph (337 nodes, 648 edges, 13 communities) in `graphify-out/`, and we used it to audit the security paths. See below. |
+| **Graphify** | The codebase is indexed on Graphify (hosted) and mapped as a local knowledge graph (337 nodes, 648 edges, 13 communities) in `graphify-out/`, and we used it to audit the security paths. See below. |
 
 ## Custom model (Adaption)
 
@@ -70,6 +70,13 @@ kinds are the next step. The live app still uses Gemini; the 2B model is a 4 GB,
 for a CSC kiosk or a low-cost deployment.
 
 ## Code graph (Graphify)
+
+Two graphs of this codebase exist:
+
+- **Hosted:** `miras01010/yojana-vaani` is indexed on [Graphify](https://graphify.com) from commit `d154c37`
+  (360 functions and files, 579 connections, TypeScript 91.8%). Its most connected areas are `llm.ts`
+  (chat and profile extraction, 45 links) and `page.tsx` (the scheme screen, 35 links).
+- **Local:** described below.
 
 `graphify-out/` holds a knowledge graph of this repository, built with the Graphify CLI straight from the
 code (`graphify update .`, no AI calls): **337 nodes, 648 edges, 13 communities**, from 40 files. Open
