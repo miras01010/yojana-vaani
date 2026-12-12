@@ -4,6 +4,8 @@ import type { Language } from "@/lib/types";
 // The Odia strings should be checked by a native speaker before the demo.
 export const T: Record<Language, Record<string, string>> = {
   en: {
+    soundOn: "Sound on (tap to mute)",
+    soundOff: "Sound off (tap to turn on)",
     eyebrow: "Odisha and central government schemes, in one place",
     heroA: "Speak, and find out ",
     heroEm: "which government help",
@@ -55,6 +57,8 @@ export const T: Record<Language, Record<string, string>> = {
     note: "This is a first check, not a final decision. The office that runs each scheme decides.",
   },
   hi: {
+    soundOn: "आवाज़ चालू (बंद करने के लिए दबाएँ)",
+    soundOff: "आवाज़ बंद (चालू करने के लिए दबाएँ)",
     eyebrow: "ओडिशा और केंद्र सरकार की योजनाएँ, एक जगह",
     heroA: "बोलिए, और जानिए ",
     heroEm: "कौन-सी सरकारी मदद",
@@ -106,6 +110,8 @@ export const T: Record<Language, Record<string, string>> = {
     note: "यह शुरुआती जाँच है, अंतिम फ़ैसला नहीं। अंतिम फ़ैसला योजना चलाने वाला दफ़्तर करता है।",
   },
   or: {
+    soundOn: "ଶବ୍ଦ ଚାଲୁ (ବନ୍ଦ କରିବାକୁ ଦବାନ୍ତୁ)",
+    soundOff: "ଶବ୍ଦ ବନ୍ଦ (ଚାଲୁ କରିବାକୁ ଦବାନ୍ତୁ)",
     eyebrow: "ଓଡ଼ିଶା ଓ କେନ୍ଦ୍ର ସରକାରଙ୍କ ଯୋଜନା, ଗୋଟିଏ ସ୍ଥାନରେ",
     heroA: "କୁହନ୍ତୁ, ଓ ଜାଣନ୍ତୁ ",
     heroEm: "କେଉଁ ସରକାରୀ ସହାୟତା",

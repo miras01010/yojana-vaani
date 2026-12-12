@@ -55,7 +55,25 @@ export default function Home() {
   const [showDetails, setShowDetails] = useState(false);
   const [config, setConfig] = useState<{ gnani: boolean; sarvam?: boolean; mock: boolean } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
   const t = T[lang];
+
+  // Sound on/off, remembered across visits. Muted: nothing plays on its own; replay still works.
+  useEffect(() => {
+    if (localStorage.getItem("muted") === "1") {
+      mutedRef.current = true;
+      setMuted(true);
+    }
+  }, []);
+
+  function toggleMute() {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    localStorage.setItem("muted", next ? "1" : "0");
+    if (next) stopSpeaking();
+  }
 
   useEffect(() => {
     fetch("/api/config")
@@ -101,7 +119,7 @@ export default function Home() {
       setReceipts((r) => [...r, ...data.receipts]);
       setMasked((m) => [...new Set([...m, ...data.privacy.maskedLocally])]);
       setMessages((m) => [...m, { role: "bot", text: data.reply }]);
-      say(data.reply, lang);
+      if (!mutedRef.current) say(data.reply, lang);
     } catch (e) {
       setMessages((m) => [...m, { role: "bot", text: e instanceof Error ? e.message : "Something went wrong." }]);
     } finally {
@@ -126,7 +144,7 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error);
       setReceipts((r) => [...r, ...data.receipts]);
       setMessages((m) => [...m, { role: "bot", text: data.reply }]);
-      say(data.reply, next);
+      if (!mutedRef.current) say(data.reply, next);
     } catch {
       // Keep the old answer if this fails.
     } finally {
@@ -215,6 +233,20 @@ export default function Home() {
               <div className="font-deva-display text-[15px] text-[#d8c8a6]">योजना वाणी · ଯୋଜନା ବାଣୀ</div>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-pressed={muted}
+            aria-label={muted ? t.soundOff : t.soundOn}
+            title={muted ? t.soundOff : t.soundOn}
+            className="hov-pop flex min-h-[46px] min-w-[46px] items-center justify-center rounded-full border border-cream/20 bg-cream/10 text-cream hover:bg-cream/20"
+          >
+            <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+              {muted ? <path d="m17 9 5 6m0-6-5 6" /> : <path d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" />}
+            </svg>
+          </button>
           <div
             role="group"
             aria-label="Language"
@@ -233,6 +265,7 @@ export default function Home() {
                 {LANG_LABEL[l]}
               </button>
             ))}
+          </div>
           </div>
         </div>
         <div className="ikat" aria-hidden />
