@@ -1,0 +1,71 @@
+"use client";
+
+import type { PruneReceipt } from "@/lib/llm";
+
+// Shows what Prune did on each AI call: cache, model routing, tokens saved, masking, signed receipt.
+
+export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt[]; maskedLocally: string[] }) {
+  if (receipts.length === 0) return null;
+
+  const calls = receipts.length;
+  const cacheHits = receipts.filter((r) => r.cache_hit).length;
+  const routed = receipts.filter((r) => r.route_applied).length;
+  const saved = receipts.reduce((n, r) => n + (r.tokens_saved ?? 0), 0);
+  const before = receipts.reduce((n, r) => n + (r.cost_without_prune_usd ?? 0), 0);
+  const after = receipts.reduce((n, r) => n + (r.cost_with_prune_usd ?? 0), 0);
+  const pct = before > 0 ? Math.round((1 - after / before) * 100) : null;
+  const masked = new Set([...maskedLocally, ...receipts.flatMap((r) => r.pii_shield?.fields_masked ?? [])]);
+  const last = receipts[receipts.length - 1];
+  const mock = receipts.every((r) => r.mock);
+
+  return (
+    <section aria-label="AI gateway report" className="rounded-xl border border-line bg-white p-4 text-sm shadow-sm">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">AI calls through Prune</h2>
+        {mock && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">demo mode, no keys</span>}
+      </div>
+
+      <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Calls" value={calls} />
+        <Stat label="Cache hits" value={cacheHits} />
+        <Stat label="Routed cheaper" value={routed} />
+        <Stat label={pct !== null ? "Cost saved" : "Tokens saved"} value={pct !== null ? `${pct}%` : saved} />
+      </dl>
+
+      <p className="mt-3 text-xs text-muted">
+        Personal data masked: {masked.size ? [...masked].join(", ") : "none found"}
+      </p>
+
+      <details className="mt-2 text-xs">
+        <summary className="cursor-pointer text-muted">Last signed receipt</summary>
+        <dl className="mt-2 space-y-1 font-mono break-all">
+          <Row k="step" v={last.step} />
+          <Row k="model" v={last.routed_model ?? last.original_model} />
+          <Row k="optimizations" v={last.optimizations_applied?.join(", ")} />
+          <Row k="latency" v={`${last.latency_ms} ms`} />
+          <Row k="signature" v={last.receipt_signature} />
+          <Row k="key id" v={last.receipt_signing_key_id} />
+        </dl>
+      </details>
+    </section>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-lg bg-paper p-2">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-lg font-semibold">{value}</dd>
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v?: string | number }) {
+  if (v === undefined || v === "") return null;
+  return (
+    <div>
+      <dt className="inline text-muted">{k}: </dt>
+      <dd className="inline">{v}</dd>
+    </div>
+  );
+}
