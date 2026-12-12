@@ -76,6 +76,10 @@ Two graphs of this codebase exist:
 - **Hosted:** `miras01010/yojana-vaani` is indexed on [Graphify](https://graphify.com) from commit `d154c37`
   (360 functions and files, 579 connections, TypeScript 91.8%). Its most connected areas are `llm.ts`
   (chat and profile extraction, 45 links) and `page.tsx` (the scheme screen, 35 links).
+  Asked on the hosted graph *"What can change an eligibility decision?"*, it traced
+  `POST()` (chat and reply routes) → `checkAll()` → `normalize()` → `checkScheme()` → `checkRule()` →
+  `checkCondition()`, all marked "extracted": only the person's profile answers, the scheme rules and the rules
+  code itself can change a decision. No AI call is on that path.
 - **Local:** described below.
 
 `graphify-out/` holds a knowledge graph of this repository, built with the Graphify CLI straight from the
