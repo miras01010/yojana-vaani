@@ -159,7 +159,7 @@ browser's built-in voice instead of Gnani.
 
 ## Measured, not claimed
 
-The live site has a page with the numbers: [yojanavaani.vercel.app/measured](https://yojanavaani.vercel.app/measured). `scripts/measure.ts` produces them and anyone with the keys can rerun it. From the last run, on 55 test messages in English, Hindi, Odia, Hinglish and mixed language: the right schemes were shown 98.2% of the time and no scheme was ever wrongly shown as someone's. Prune's Shield refused only 2 of 12 trick messages, but all 10 that got through still got rule-based results, because the AI never decides.
+The live site has a page with the numbers: [yojanavaani.vercel.app/measured](https://yojanavaani.vercel.app/measured). `scripts/measure.ts` produces them and anyone with the keys can rerun it. From the last run, on 55 test messages in English, Hindi, Odia, Hinglish and mixed language: the right schemes were shown 98.2% of the time and no scheme was ever wrongly shown as someone's. Prune's Shield refused only 2 of 13 trick messages, but all 11 that got through still got rule-based results, because the AI never decides.
 
 ## What's real and what isn't
 
