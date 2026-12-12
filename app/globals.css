@@ -134,3 +134,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   .sheen { color: #9a2e1c; }
   .lift:hover { transform: none; }
 }
+
+/* Printing the application plan: only the plan, in plain ink. */
+@media print {
+  body * { visibility: hidden; }
+  #apply-plan, #apply-plan * { visibility: visible; }
+  #apply-plan { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; background: #fff; animation: none; }
+  .no-print { display: none !important; }
+}

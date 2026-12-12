@@ -11,6 +11,7 @@ import {
   startRecording,
   stopSpeaking,
 } from "@/lib/voice-client";
+import { ApplyPlan } from "./components/ApplyPlan";
 import { PrunePanel } from "./components/PrunePanel";
 import { SchemeCard, type SchemeView } from "./components/SchemeCard";
 import { EXAMPLES, LANG_LABEL, T } from "./ui-text";
@@ -520,6 +521,8 @@ export default function Home() {
               {eligible.map((s, i) => (
                 <SchemeCard key={s.id} s={s} t={t} index={i} />
               ))}
+
+              <ApplyPlan schemes={eligible} lang={lang} />
 
               {maybe.length > 0 && (
                 <>
