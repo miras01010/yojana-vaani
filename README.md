@@ -40,6 +40,7 @@ information" and the app asks the one question that settles the most schemes.
 | **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Gnani has no Odia yet, so Odia goes to Sarvam: Saaras v4 listens and Bulbul v3 speaks. |
 | **ArgosX** | Security: keys only on the server, input validation (zod), rate limiting, personal-data masking before any AI call, strict security headers (CSP, HSTS, frame denial, microphone-only permissions). |
 | **Adaption** | We fine-tuned **Qwen3.5-2B** with Adaption's AutoScientist to turn a person's message (Hindi, Odia, English, Hinglish) into the 17 eligibility facts. Field accuracy went from **19.8% to 86.0%**. Results below. |
+| **Graphify** | The codebase is mapped as a knowledge graph (337 nodes, 648 edges, 13 communities) in `graphify-out/`, and we used it to audit the security paths. See below. |
 
 ## Custom model (Adaption)
 
@@ -67,6 +68,25 @@ Its remaining mistakes are mostly guessing rural/urban or gender when the messag
 and reading Hindi number words ("तिरसठ" as 62 instead of 63). More training rows of exactly those
 kinds are the next step. The live app still uses Gemini; the 2B model is a 4 GB, offline-capable option
 for a CSC kiosk or a low-cost deployment.
+
+## Code graph (Graphify)
+
+`graphify-out/` holds a knowledge graph of this repository, built with the Graphify CLI straight from the
+code (`graphify update .`, no AI calls): **337 nodes, 648 edges, 13 communities**, from 40 files. Open
+`graphify-out/graph.html` to explore it, or read `graphify-out/GRAPH_REPORT.md`.
+
+The most connected parts are the page (`Home()`), the AI reply writer (`writeReply()`), the rules engine
+(`checkAll()`) and the profile extractor. We used the graph to check the security story instead of
+trusting it:
+
+| Question | What the graph showed |
+|---|---|
+| Is every route that accepts input rate-limited? | `rateLimit()` is called by `POST()` in all four input routes: `/api/chat`, `/api/reply`, `/api/stt`, `/api/tts`. `/api/config` only returns true/false and takes no input. |
+| Where is personal data masked before the AI sees it? | `maskPII()` is called only from `/api/chat`, which is the one route where free text reaches the AI. `/api/reply` sends only the structured profile (age, occupation and so on), never the person's words. |
+| Who decides eligibility? | `checkAll()` is called by `/api/chat` and `/api/reply` and by the tests, and calls only `normalize()` and `checkScheme()`. No AI call sits on that path, so the AI cannot change a decision. |
+| What does Odia listening touch? | `transcribeOdia()` is called only by `/api/stt` and checks `sttBudget()` before every call, so the free Sarvam credit is capped. |
+
+Run `graphify update .` after code changes to refresh it.
 
 ## Schemes covered (21)
 
