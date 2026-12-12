@@ -135,6 +135,26 @@ export function stopSpeaking() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
 }
 
+/**
+ * Find a browser voice for the language. Browsers (Edge especially) load their voice list
+ * a moment after the page opens, so wait briefly if it is still empty.
+ * Edge's online "Natural" voices include Odia, and sound best, so prefer them.
+ */
+async function findVoice(lang: Language): Promise<SpeechSynthesisVoice | undefined> {
+  let voices = speechSynthesis.getVoices();
+  if (voices.length === 0) {
+    await new Promise<void>((resolve) => {
+      const done = () => resolve();
+      speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+      setTimeout(done, 1500);
+    });
+    voices = speechSynthesis.getVoices();
+  }
+  const code = BCP47[lang].slice(0, 2);
+  const matching = voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(code));
+  return matching.find((v) => /natural|online/i.test(v.name)) ?? matching[0];
+}
+
 /** Returns how the text was spoken, or "none" if no voice exists for this language. */
 export async function speak(text: string, lang: Language): Promise<"server" | "browser" | "none"> {
   stopSpeaking();
@@ -155,7 +175,7 @@ export async function speak(text: string, lang: Language): Promise<"server" | "b
     // fall through to the browser voice
   }
   if (!("speechSynthesis" in window)) return "none";
-  const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(BCP47[lang].slice(0, 2)));
+  const voice = await findVoice(lang);
   if (!voice && lang === "or") return "none";
   const u = new SpeechSynthesisUtterance(text);
   u.lang = BCP47[lang];
