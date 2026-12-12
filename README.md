@@ -1,7 +1,7 @@
 # Yojana Vaani
 
 **Speak about your life, hear which government schemes you can get.**
-A voice assistant for people in Odisha. You speak in Hindi or English (or type in Odia), and it
+A voice assistant for people in Odisha. You speak (or type) in Odia, Hindi or English, and it
 tells you which Odisha and central government schemes you are likely eligible for, and why.
 Answers are shown and spoken in English, Hindi or Odia. At the end it builds **your application
 plan**: one checklist of papers for all your schemes and where to go for each, to print, send on
@@ -37,7 +37,7 @@ information" and the app asks the one question that settles the most schemes.
 | Track | How it is used |
 |---|---|
 | **Prune** | Every AI call goes through Prune's gateway. The Gemini key lives in Prune's vault, not in this app. The page shows Prune's receipt: cache hits, model routing, tokens/cost saved, masked personal data and the signed receipt. |
-| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Odia can be spoken with Sarvam's Bulbul (optional key), because Gnani has no Odia voice yet. |
+| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Gnani has no Odia yet, so Odia goes to Sarvam: Saaras v4 listens and Bulbul v3 speaks. |
 | **ArgosX** | Security: keys only on the server, input validation (zod), rate limiting, personal-data masking before any AI call, strict security headers (CSP, HSTS, frame denial, microphone-only permissions). |
 | **Adaption** | We fine-tuned **Qwen3.5-2B** with Adaption's AutoScientist to turn a person's message (Hindi, Odia, English, Hinglish) into the 17 eligibility facts. Field accuracy went from **19.8% to 86.0%**. Results below. |
 
@@ -111,5 +111,5 @@ and the browser's own voice instead of Gnani.
 
 ## Limits
 
-- Gnani's text-to-speech doesn't support Odia yet, so Odia is spoken with Sarvam (optional key). Without it, Odia answers are shown as text.
+- Gnani doesn't support Odia yet, so Odia listening and speaking use Sarvam (optional key). Without it, Odia works by typing, and answers are shown as text. Sarvam use is capped per server copy to protect the free credit.
 - Scheme rules are simplified and were last checked on 12 Dec 2026.

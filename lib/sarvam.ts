@@ -40,3 +40,32 @@ export async function synthesizeOdia(text: string): Promise<ArrayBuffer> {
   cache.set(text, audio);
   return audio;
 }
+
+// Sarvam speech-to-text, used only for Odia (Gnani's speech-to-text has no Odia).
+// Docs: https://docs.sarvam.ai/api-reference/speech-to-text/transcribe
+// Each copy of the server stops after SARVAM_STT_BUDGET clips (default 120, a few rupees at most).
+let sttCalls = 0;
+const sttBudget = () => Number(process.env.SARVAM_STT_BUDGET || 120);
+
+// Scheme and place names the recogniser should expect.
+const KEYTERMS = ["KALIA", "CM-KISAN", "PM-KISAN", "Subhadra", "Madhu Babu", "Gopabandhu", "Ayushman", "Ujjwala", "MAMATA", "e-Shram", "Mudra", "Anganwadi"];
+
+export async function transcribeOdia(audio: Blob): Promise<{ transcript: string; language: string }> {
+  if (sttCalls >= sttBudget()) throw new Error("Sarvam speech-to-text budget reached");
+  sttCalls += 1;
+  const form = new FormData();
+  form.append("file", audio, "clip.wav");
+  form.append("model", process.env.SARVAM_STT_MODEL || "saaras:v4");
+  form.append("mode", "transcribe");
+  form.append("language_code", "od-IN");
+  form.append("keyterms", JSON.stringify(KEYTERMS));
+  const res = await fetch("https://api.sarvam.ai/speech-to-text", {
+    method: "POST",
+    headers: { "api-subscription-key": key()! },
+    body: form,
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`Sarvam STT ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as { transcript?: string };
+  return { transcript: (data.transcript ?? "").trim(), language: "or" };
+}

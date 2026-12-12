@@ -53,7 +53,7 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
-  const [config, setConfig] = useState<{ gnani: boolean; mock: boolean } | null>(null);
+  const [config, setConfig] = useState<{ gnani: boolean; sarvam?: boolean; mock: boolean } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const t = T[lang];
 
@@ -146,6 +146,7 @@ export default function Home() {
         setBusy(true);
         const form = new FormData();
         form.append("audio", out, "clip.wav");
+        form.append("language", lang);
         const res = await fetch("/api/stt", { method: "POST", body: form });
         const data = await res.json();
         setBusy(false);
@@ -162,7 +163,7 @@ export default function Home() {
     stopSpeaking();
     setNotice(null);
     try {
-      if (config?.gnani) {
+      if (config?.gnani || (lang === "or" && config?.sarvam)) {
         const rec = await startRecording();
         setListening({ ...rec, kind: "gnani" });
       } else if (browserRecognitionAvailable()) {
