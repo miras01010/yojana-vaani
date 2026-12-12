@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { PruneReceipt } from "@/lib/llm";
 import type { Language, Profile, ProfileField } from "@/lib/types";
@@ -249,6 +250,10 @@ export default function Home() {
               <div className="font-deva-display text-[15px] text-[#d8c8a6]">योजना वाणी · ଯୋଜନା ବାଣୀ</div>
             </div>
           </div>
+          <div className="flex items-center gap-3">
+          <Link href="/measured" className="hov hidden rounded-full border border-cream/25 px-3.5 py-2 text-[14px] text-cream hover:bg-cream/10 sm:inline-block">
+            {t.measured}
+          </Link>
           <div
             role="group"
             aria-label="Language"
@@ -267,6 +272,7 @@ export default function Home() {
                 {LANG_LABEL[l]}
               </button>
             ))}
+          </div>
           </div>
         </div>
         <div className="ikat" aria-hidden />
@@ -622,9 +628,14 @@ export default function Home() {
           <div>
             <span className="font-num font-semibold text-cream">Yojana Vaani</span> · {t.footer}
           </div>
-          <button type="button" onClick={() => setShowDetails((v) => !v)} aria-expanded={showDetails} className="uline text-turmeric">
-            {t.howItWorks}
-          </button>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/measured" className="uline text-turmeric">
+              {t.measured}
+            </Link>
+            <button type="button" onClick={() => setShowDetails((v) => !v)} aria-expanded={showDetails} className="uline text-turmeric">
+              {t.howItWorks}
+            </button>
+          </div>
         </div>
         {config?.mock && (
           <p className="pb-6 text-center text-[13px] text-cream/70">
