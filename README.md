@@ -1,146 +1,178 @@
 # Yojana Vaani
 
-**Speak about your life, hear which government schemes you can get.**
-A voice assistant for people in Odisha. You speak (or type) in Odia, Hindi or English, and it
-tells you which Odisha and central government schemes you are likely eligible for, and why.
-Answers are shown and spoken in English, Hindi or Odia. At the end it builds **your application
-plan**: one checklist of papers for all your schemes and where to go for each, to print, send on
-WhatsApp or listen to.
+**Tell it about your life. It tells you which government schemes you can get.**
 
-Built solo for **HackOdisha 6.0**. **Live:** https://yojanavaani.vercel.app
+Odisha is **83% rural** (3.50 crore of its 4.20 crore people), and in rural Odisha only
+**61% of women can read** (Census 2011, via the [Odisha School & Mass Education Department](https://sme.odisha.gov.in/en/about-us/overview/literacy)).
+Schemes exist for exactly these families, but finding out which ones apply means reading
+eligibility rules on websites and forms. Even for a well-advertised scheme, knowing is the
+first hurdle: in a [survey of 11,618 households eligible for Ayushman Bharat PM-JAY](https://pmc.ncbi.nlm.nih.gov/articles/PMC10019566/)
+across six states (2019–20), about 62% had heard of the scheme and only about **48% knew they
+themselves were eligible**. (Odisha wasn't one of the six states, so treat this as a national signal.)
+
+A farmer in Rayagada, a widow in Cuttack, a daily-wage worker in Bhubaneswar: there are
+dozens of schemes meant for them, written up in language meant for people who already know
+the system. Yojana Vaani turns that around.
+You just talk, in Odia, Hindi or English, about your family, your land, your work. It works
+out which Odisha and central government schemes you are likely to qualify for, explains why
+in your language, and speaks the answer back.
+
+When you're done, it makes **your application plan**: one list of papers covering all your
+schemes, and where to go for each one. You can print it, send it on WhatsApp, or listen to it.
+
+**Try it:** https://yojanavaani.vercel.app
+Built solo for **HackOdisha 6.0**.
+
+## Why the name
+
+*Yojana* means scheme, *vaani* means voice. 
+I'm not from Odisha myself so I didn't want the app to lean on a language I can't speak well. 
+What I could do was make sure it listens and replies in Odia properly, using real Odia speech services rather than the
+browser's robotic fallback.
 
 ## How it works
 
 ```
-voice ──► Gnani speech-to-text ──► text
-                                   │  personal numbers (Aadhaar, phone, PAN…) masked on our server
-                                   ▼
-            Gemini via Prune: pull out facts as JSON (age, occupation, land, income…)
-                                   │
-                                   ▼
-            Rules engine (plain code): checks 21 schemes, ✓ / ✗ / ? for every condition
-                                   │
-                                   ▼
-            Gemini via Prune: explain the result in the chosen language, ask ONE follow-up
-                                   │
-                                   ▼
-            Gnani text-to-speech (Hindi/English) ──► spoken answer + scheme cards
+you speak ──► speech-to-text (Gnani for Hindi/English, Sarvam for Odia)
+                     │  Aadhaar, phone, PAN and similar numbers are masked on the server
+                     ▼
+        Gemini (through Prune) picks out the facts: age, work, land, income…
+                     │
+                     ▼
+        Rules engine (plain, tested code) checks all 21 schemes, condition by condition
+                     │
+                     ▼
+        Gemini (through Prune) explains the result and asks ONE useful follow-up
+                     │
+                     ▼
+        text-to-speech (Gnani / Sarvam) ──► spoken answer, scheme cards, application plan
 ```
 
-**The AI never decides eligibility.** It only extracts facts and explains. Eligibility is
-checked by tested code against criteria taken from official scheme pages, so the app can't
-invent a scheme or an amount. If a fact is missing, the scheme is shown as "need more
-information" and the app asks the one question that settles the most schemes.
+**The AI never decides who is eligible.** It only listens for facts and explains results.
+The decision itself is made by ordinary code, written from the official scheme pages and
+covered by tests. So the app can't invent a scheme or promise money that doesn't exist. If
+a fact is missing, the scheme shows as "need a little more information", and the app asks
+the single question that settles the most schemes at once.
 
-## Sponsor tracks
+## Sponsor tracks (what's actually in the code)
 
-| Track | How it is used |
-|---|---|
-| **Prune** | Every AI call goes through Prune's gateway. The Gemini key lives in Prune's vault, not in this app. The page shows Prune's receipt: cache hits, model routing, tokens/cost saved, masked personal data and the signed receipt. |
-| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Gnani has no Odia yet, so Odia goes to Sarvam: Saaras v4 listens and Bulbul v3 speaks. |
-| **ArgosX** | Security: keys only on the server, input validation (zod), rate limiting, personal-data masking before any AI call, strict security headers (CSP, HSTS, frame denial, microphone-only permissions). |
-| **Adaption** | We fine-tuned **Qwen3.5-2B** with Adaption's AutoScientist to turn a person's message (Hindi, Odia, English, Hinglish) into the 17 eligibility facts. Field accuracy went from **19.8% to 86.0%**. Results below. |
-| **Graphify** | The codebase is indexed on Graphify (hosted) and mapped as a local knowledge graph (337 nodes, 648 edges, 13 communities) in `graphify-out/`, and we used it to audit the security paths. See below. |
+| Track | What it does here | Where to look |
+|---|---|---|
+| **Prune** | Every AI call (pulling out facts, writing the reply) goes through Prune's gateway. The Gemini key lives in Prune's vault; this app only holds a Prune key, on the server. I use Prune's **response cache**, and switch it off with `X-Prune-Cache: off` when retrying a bad answer so a cached empty reply can't come back. When one Gemini model hits its free-tier limit the app moves to the next (3.5 Flash Lite → 2.5 Flash Lite → 2.5 Flash → 3.5 Flash). The page shows **Prune's receipt** for the conversation: calls, cache hits, routed model, tokens and cost saved, masked personal data and the signed receipt. | `lib/llm.ts`, `app/components/PrunePanel.tsx` |
+| **Gnani.ai** | Listens (Prisma v3, auto-detects the language) and speaks (Timbre v3) for Hindi and English. Gnani doesn't do Odia yet, so Odia goes to Sarvam: Saaras v4 listens, Bulbul v3 speaks. Every answer has its own play/pause button. | `lib/gnani.ts`, `lib/sarvam.ts`, `app/api/stt`, `app/api/tts` |
+| **ArgosX** | Keys only on the server. JSON inputs checked with zod; the speech route accepts only a WAV under 30 seconds. Every route that takes input is rate-limited. Aadhaar, phone, PAN, email and account numbers are masked before any AI sees them. Strict headers: CSP, HSTS, no framing, microphone allowed only for this site. Fixed all five things the free scan raised (contrast, share tags, canonical, robots.txt, sitemap), then ran a Pro scan (report under review). | `next.config.ts`, `lib/rate-limit.ts`, `lib/privacy.ts` |
+| **Adaption** | I fine-tuned a small model (Qwen3.5-2B) to do the fact-extraction job. Field accuracy went from **19.8% to 86.0%**. Details below. | `scripts/adaption_train.py`, `scripts/score_adaption_model.ipynb` |
+| **Graphify** | The code is indexed on Graphify, and I used the graph to check that the security claims above are actually true. Details below. | `graphify-out/` |
 
-## Custom model (Adaption)
+## A model of my own (Adaption)
 
-**Task:** read one message and return the eligibility facts as JSON, e.g.
-"रायगड़ा की रहने वाली हूँ, विधवा हूँ, उम्र पचास साल…" → `{"age":50,"gender":"female","is_widow":true,…}`.
+**The job:** read one message and pull out the facts as JSON. For example,
+"रायगड़ा की रहने वाली हूँ, विधवा हूँ, उम्र पचास साल…" becomes
+`{"age":50,"gender":"female","is_widow":true,…}`.
 
-**Training:** 1,068 examples in Hindi, Odia, English, Hinglish and mixed speech, generated and then
-cleaned (we removed 221 gender labels the message did not actually state). Adaption's AutoScientist
-ran 2 rounds, picked LoRA rank 16, 3 epochs, learning rate 1e-4, and reached an **80.9% win rate**
-against its 70% target (about 37 minutes).
+**Training:** 1,068 example messages in Hindi, Odia, English, Hinglish and mixed speech. I
+cleaned them first, removing 221 gender labels the message never actually stated. Adaption's
+AutoScientist ran two rounds, settled on LoRA rank 16, 3 epochs and learning rate 1e-4, and hit
+an **80.9% win rate** against its 70% target in about 37 minutes.
 
-**Test:** 58 held-out messages the model never saw, scored field by field. The trained adapter was
-run on a free Colab T4 GPU ([notebook](scripts/score_adaption_model.ipynb)), because Adaption does
-not host fine-tuned models for inference. Gemini was scored on the same rows through the app's own code.
+**Testing:** 58 messages the model had never seen, scored field by field. Adaption doesn't host
+fine-tuned models, so I ran it on a free Colab T4 GPU ([notebook](scripts/score_adaption_model.ipynb)).
+Gemini was scored on the same messages through the app's own code.
 
 | Model | Every field right | Field accuracy (F1) | Time per message |
 |---|---|---|---|
-| Qwen3.5-2B, no training | 0.0% | 19.8% | 4.0 s (T4) |
+| Qwen3.5-2B, untrained | 0.0% | 19.8% | 4.0 s (T4) |
 | **Qwen3.5-2B + Adaption fine-tune** | **34.5%** | **86.0%** | **2.8 s (T4)** |
-| Gemini Flash family via Prune (3.5 Flash Lite, falling back to 2.5 on rate limits) | 64.3% | 95.5% | ~3–10 s (API) |
+| Gemini Flash via Prune (what the live app uses) | 64.3% | 95.5% | ~3–10 s (API) |
 
-Before training, the base model invented its own field names (`spouse_status`, `urban_residence`)
-and mistook a district for the person's name. After training it uses our schema in every answer.
-Its remaining mistakes are mostly guessing rural/urban or gender when the message does not say,
-and reading Hindi number words ("तिरसठ" as 62 instead of 63). More training rows of exactly those
-kinds are the next step. The live app still uses Gemini; the 2B model is a 4 GB, offline-capable option
-for a CSC kiosk or a low-cost deployment.
+Before training, the base model made up its own field names (`spouse_status`, `urban_residence`)
+and sometimes thought a district was the person's name. After training it sticks to the schema
+every time. What it still gets wrong: guessing rural/urban or gender when the message doesn't say,
+and Hindi number words ("तिरसठ" read as 62, not 63). More examples of exactly those cases is the
+obvious next step.
 
-## Code graph (Graphify)
+The live app still uses Gemini because it's more accurate. The 2B model matters because it's
+4 GB and runs offline, which is what a village service centre kiosk with patchy internet needs.
 
-Two graphs of this codebase exist:
+## Checking my own claims (Graphify)
 
-- **Hosted:** `miras01010/yojana-vaani` is indexed on [Graphify](https://graphify.com) from commit `d154c37`
-  (360 functions and files, 579 connections, TypeScript 91.8%). Its most connected areas are `llm.ts`
-  (chat and profile extraction, 45 links) and `page.tsx` (the scheme screen, 35 links).
-  Asked on the hosted graph *"What can change an eligibility decision?"*, it traced
-  `POST()` (chat and reply routes) → `checkAll()` → `normalize()` → `checkScheme()` → `checkRule()` →
-  `checkCondition()`, all marked "extracted": only the person's profile answers, the scheme rules and the rules
-  code itself can change a decision. No AI call is on that path.
-- **Local:** described below.
+It's easy to write "the AI can't change a decision" in a README. I wanted proof, so I mapped
+the code as a graph and asked it.
 
-`graphify-out/` holds a knowledge graph of this repository, built with the Graphify CLI straight from the
-code (`graphify update .`, no AI calls): **337 nodes, 648 edges, 13 communities**, from 40 files. Open
-`graphify-out/graph.html` to explore it, or read `graphify-out/GRAPH_REPORT.md`.
+- **Hosted:** the repo is indexed on [Graphify](https://graphify.com) (360 functions and files,
+  579 connections, built from commit `d154c37`). I asked it *"What can change an eligibility
+  decision?"* It traced the path from the chat and reply routes through `checkAll()` →
+  `normalize()` → `checkScheme()` → `checkRule()` → `checkCondition()`. Only the person's
+  answers, the scheme rules and the rules code can change a decision. There's no AI call on that path.
+- **Local:** `graphify-out/` has the same kind of graph built on my machine from the code alone
+  (337 nodes, 648 edges, no AI involved). Open `graph.html` to explore it.
 
-The most connected parts are the page (`Home()`), the AI reply writer (`writeReply()`), the rules engine
-(`checkAll()`) and the profile extractor. We used the graph to check the security story instead of
-trusting it:
+The other questions I asked it:
 
-| Question | What the graph showed |
+| Question | Answer |
 |---|---|
-| Is every route that accepts input rate-limited? | `rateLimit()` is called by `POST()` in all four input routes: `/api/chat`, `/api/reply`, `/api/stt`, `/api/tts`. `/api/config` only returns true/false and takes no input. |
-| Where is personal data masked before the AI sees it? | `maskPII()` is called only from `/api/chat`, which is the one route where free text reaches the AI. `/api/reply` sends only the structured profile (age, occupation and so on), never the person's words. |
-| Who decides eligibility? | `checkAll()` is called by `/api/chat` and `/api/reply` and by the tests, and calls only `normalize()` and `checkScheme()`. No AI call sits on that path, so the AI cannot change a decision. |
-| What does Odia listening touch? | `transcribeOdia()` is called only by `/api/stt` and checks `sttBudget()` before every call, so the free Sarvam credit is capped. |
+| Is every route that takes input rate-limited? | Yes. `rateLimit()` runs in all four: `/api/chat`, `/api/reply`, `/api/stt`, `/api/tts`. (`/api/config` takes no input.) |
+| Where is personal data masked? | In `/api/chat`, the only route where someone's own words reach the AI. `/api/reply` only ever sends structured facts. |
+| Is Odia listening capped? | Yes. `transcribeOdia()` is only reached from `/api/stt` and checks its budget before every call, so the free Sarvam credit can't run away. |
 
-Run `graphify update .` after code changes to refresh it.
+To refresh the local graph after changing code: `graphify update .`
 
-## Schemes covered (21)
+## The 21 schemes
 
 **Odisha:** CM-KISAN (farmers and landless households), Subhadra Yojana, Madhu Babu Pension,
 Gopabandhu Jan Arogya Yojana, MAMATA-PMMVY (maternity).
+
 **Central:** PM-KISAN, Kisan Credit Card, PM Fasal Bima, Ayushman Bharat PM-JAY (70+), PM Ujjwala,
 PM Awas Yojana – Gramin, PM Surya Ghar, Atal Pension, PM Shram Yogi Maandhan, e-Shram, PM Jeevan
 Jyoti Bima, PM Suraksha Bima, Post-Matric Scholarship (SC/ST), PM Vishwakarma, PM Mudra.
 
-If nothing fits, the app says so and links to the government's myScheme portal and the nearest
-Common Service Centre.
+If nothing fits, it says so honestly and points to the government's myScheme portal and the
+nearest Common Service Centre.
 
-Criteria are simplified for a first check. Where public sources disagree, the app shows a
-warning on the card. The office that runs each scheme makes the final decision.
+## Run it yourself
 
-## Run it
-
-Needs Node.js 20 or later.
+You'll need Node.js 20 or later.
 
 ```bash
 npm install
-cp .env.example .env.local   # then add your keys
+cp .env.example .env.local   # add your keys here
 npm run dev                  # http://localhost:3000
-npm test                     # rules engine and privacy tests
+npm test                     # 40 tests: rules engine, privacy, application plan
 ```
 
-Without any keys the app runs in **demo mode**: simple keyword matching instead of the AI,
-and the browser's own voice instead of Gnani.
+No keys? It still runs in **demo mode**: simple keyword matching instead of the AI, and your
+browser's built-in voice instead of Gnani.
 
-## Project layout
+## Where things are
 
 | Path | What it does |
 |---|---|
-| `lib/schemes.ts` | The schemes: rules, benefits, documents, official links |
-| `lib/eligibility.ts` | Rules engine and "next best question" |
-| `lib/llm.ts` | AI calls through Prune (extract facts, write the reply) |
+| `lib/schemes.ts` | The 21 schemes: rules, benefits, documents, official links |
+| `lib/eligibility.ts` | The rules engine and the "next best question" |
+| `lib/apply-plan.ts` | Builds the application plan: merged document list, places to go |
+| `lib/llm.ts` | AI calls through Prune (pull out facts, write the reply) |
 | `lib/privacy.ts` | Masks Aadhaar, phone, PAN, email and account numbers |
-| `lib/gnani.ts` | Gnani speech-to-text and text-to-speech |
-| `lib/voice-client.ts` | Microphone recording (to WAV) and playback in the browser |
-| `app/api/*` | Server endpoints: `chat`, `reply`, `stt`, `tts`, `config` |
-| `app/page.tsx` | The single-page interface |
+| `lib/gnani.ts`, `lib/sarvam.ts` | Speech in and out (Gnani for Hindi/English, Sarvam for Odia) |
+| `lib/voice-client.ts` | Recording and playback in the browser |
+| `app/api/*` | Server routes: `chat`, `reply`, `stt`, `tts`, `config` |
+| `app/page.tsx` | The page itself |
 
-## Limits
+## What's real and what isn't
 
-- Gnani doesn't support Odia yet, so Odia listening and speaking use Sarvam (optional key). Without it, Odia works by typing, and answers are shown as text. Sarvam use is capped per server copy to protect the free credit.
-- Scheme rules are simplified and were last checked on 12 Dec 2026.
+**Real, working end to end on the live site:**
+
+- Speaking or typing in Odia, Hindi or English, and hearing the answer back in the same language.
+- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 40 passing tests.
+- The follow-up question that settles the most "maybe" schemes at once.
+- The application plan: merged document checklist, where to go, print, WhatsApp and listen.
+- Personal-number masking, rate limits and security headers, as described above.
+
+**Not what it might look like:**
+
+- **It doesn't apply for you.** It tells you what you probably qualify for and how to apply. You still go to the office, CSC or website yourself.
+- **It isn't the final word.** The rules are simplified for a first check and the office running each scheme decides. Where public sources disagree, the card says so.
+- **Nothing is saved.** No accounts, no database. A conversation lives only in your open browser tab; refresh and it's gone. Your words are masked and sent to the AI to pull out facts, and recordings go to the speech service, but the app itself keeps nothing. You can print out the details or send it on WhatsApp though.
+- **The fine-tuned model isn't what's running.** The live app uses Gemini because it's more accurate (95.5% vs 86.0%). The Adaption model is measured and ready, not deployed since that would require hosting it on some server.
+- **The Odia voice hasn't been tested with many real speakers.** It correctly transcribed a test recording but real voices, accents and noisy rooms are untested.
+- **Odia voice needs the optional Sarvam key.** Without it, Odia still works by typing. Sarvam use is capped per server to protect the free credit.
+- **Scheme rules were last checked on 12 Dec 2026.** Schemes change, and this needs someone to keep it current.
