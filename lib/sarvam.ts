@@ -6,11 +6,12 @@ export const sarvamEnabled = () => Boolean(key());
 
 // The free credit is small (₹100 ≈ 33,000 characters on bulbul:v3), so:
 // 1. the same reply is never paid for twice (replay button, re-renders), and
-// 2. this server stops calling Sarvam after a character budget, and the app shows text instead.
+// 2. each server copy stops calling Sarvam after a character budget (8,000 ≈ ₹24), and the app
+//    shows text instead. Hosts like Vercel run several copies, so keep this well under the credit.
 const cache = new Map<string, ArrayBuffer>();
 const CACHE_MAX = 200;
 let charsUsed = 0;
-const budget = () => Number(process.env.SARVAM_CHAR_BUDGET || 25_000);
+const budget = () => Number(process.env.SARVAM_CHAR_BUDGET || 8_000);
 
 export async function synthesizeOdia(text: string): Promise<ArrayBuffer> {
   const hit = cache.get(text);
