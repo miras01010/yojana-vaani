@@ -1,5 +1,6 @@
 "use client";
 
+import { howToApplyIn } from "@/lib/apply-text";
 import { useMemo, useRef, useState } from "react";
 import { buildPlan, PLAN_T, planSpeech, planText } from "@/lib/apply-plan";
 import type { Language } from "@/lib/types";
@@ -92,7 +93,7 @@ export function ApplyPlan({ schemes, lang }: { schemes: SchemeView[]; lang: Lang
               <ul className="mt-1 flex flex-col gap-1">
                 {p.schemes.map((s) => (
                   <li key={s.id} className="text-[15px] text-muted">
-                    <span className="font-semibold text-indigo">{s.name}</span>: {s.howToApply}{" "}
+                    <span className="font-semibold text-indigo">{s.name}</span>: {howToApplyIn(s.id, s.howToApply, lang)}{" "}
                     <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer" className="no-print underline">
                       {t.official}
                     </a>

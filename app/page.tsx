@@ -547,7 +547,7 @@ export default function Home() {
               )}
 
               {eligible.map((s, i) => (
-                <SchemeCard key={s.id} s={s} t={t} index={i} />
+                <SchemeCard key={s.id} s={s} t={t} lang={lang} index={i} />
               ))}
 
               <ApplyPlan schemes={eligible} lang={lang} />
@@ -558,7 +558,7 @@ export default function Home() {
                     {t.maybe} ({maybe.length})
                   </h3>
                   {maybe.slice(0, 4).map((s, i) => (
-                    <SchemeCard key={s.id} s={s} t={t} index={eligible.length + i} />
+                    <SchemeCard key={s.id} s={s} t={t} lang={lang} index={eligible.length + i} />
                   ))}
                 </>
               )}

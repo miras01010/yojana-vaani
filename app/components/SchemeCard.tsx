@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { howToApplyIn } from "@/lib/apply-text";
+import type { Language } from "@/lib/types";
 
 export interface SchemeView {
   id: string;
@@ -75,10 +77,12 @@ export function SchemeCard({
   s,
   t,
   index = 0,
+  lang = "en",
 }: {
   s: SchemeView;
   t: Record<string, string>;
   index?: number;
+  lang?: Language;
 }) {
   const [open, setOpen] = useState(false);
   const [artMissing, setArtMissing] = useState(false);
@@ -191,7 +195,7 @@ export function SchemeCard({
           </div>
           <div>
             <h4 className="font-semibold text-indigo">{t.howToApply}</h4>
-            <p className="mt-1 text-ink/85">{s.howToApply}</p>
+            <p className="mt-1 text-ink/85">{howToApplyIn(s.id, s.howToApply, lang)}</p>
             {s.caveat && <p className="mt-2 rounded-lg bg-turmeric-soft p-2 text-[13px] text-ink/80">{s.caveat}</p>}
           </div>
         </div>
