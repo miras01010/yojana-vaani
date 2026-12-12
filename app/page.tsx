@@ -253,7 +253,7 @@ export default function Home() {
           <div className="flex items-center gap-3">
           <Link
             href="/how-well-it-works"
-            className="arrow-go hov hidden min-h-[38px] items-center gap-1.5 rounded-full border-2 border-turmeric px-4 text-[14px] font-semibold text-turmeric hover:bg-turmeric hover:text-indigo sm:inline-flex"
+            className="arrow-go hov hidden min-h-[38px] items-center gap-1.5 rounded-full bg-cream px-4 text-[14px] font-semibold text-indigo shadow-sm hover:bg-white sm:inline-flex"
           >
             {t.measured} <span aria-hidden>→</span>
           </Link>
