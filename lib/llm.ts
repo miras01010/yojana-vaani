@@ -385,7 +385,16 @@ export function fixScript(text: string, language: Language): string {
 
 /** Backstop: the model sometimes greets again mid-conversation. */
 export function stripGreeting(text: string): string {
-  return text.replace(/^(?:नमस्ते|नमस्कार|प्रणाम|ନମସ୍କାର|hello|hi|namaste)[^।.!?]*[।.!?]\s*/i, "").trim() || text;
+  const greeting = /^(?:नमस्ते|नमस्कार|प्रणाम|ନମସ୍କାର|hello|hi|namaste)/i;
+  if (!greeting.test(text)) return text;
+  // The first sentence ends at । ! ? or a full stop followed by a space; "₹1.2" is not an end.
+  const first = text.match(/^(?:[^।!?.]|\.(?=\S))*(?:[।!?]|\.(?=\s|$))\s*/);
+  // A short first sentence is only a greeting ("Hello, I am Yojana Vaani."): drop it. A long one
+  // carries content ("Namaskar, you can get ₹1.2 lakh…"): drop only the greeting word.
+  const rest = first && first[0].length <= 45
+    ? text.slice(first[0].length)
+    : text.replace(greeting, "").replace(/^[\s,!।.]+/, "");
+  return rest.trim() || text;
 }
 
 // ---------- Mock mode: lets the whole app run before the keys are set up. ----------

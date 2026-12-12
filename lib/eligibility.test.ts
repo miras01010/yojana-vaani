@@ -105,6 +105,9 @@ describe("conversation polish", () => {
     expect(stripGreeting("नमस्ते। आपको पीएम किसान मिलेगा।")).toBe("आपको पीएम किसान मिलेगा।");
     expect(stripGreeting("Hello there! You can get PM-KISAN.")).toBe("You can get PM-KISAN.");
     expect(stripGreeting("आपको पीएम किसान मिलेगा।")).toBe("आपको पीएम किसान मिलेगा।");
+    // A decimal point is not the end of the greeting sentence, and content after a greeting is kept.
+    expect(stripGreeting("ନମସ୍କାର, ଆପଣ ପକାଘର ପାଇଁ ପ୍ରାୟ ₹1.2 ଲକ୍ଷ ପାଇପାରିବେ। ଆଉ କିଛି?")).toBe("ଆପଣ ପକାଘର ପାଇଁ ପ୍ରାୟ ₹1.2 ଲକ୍ଷ ପାଇପାରିବେ। ଆଉ କିଛି?");
+    expect(stripGreeting("Hello, I am Yojana Vaani. You can get ₹1.2 lakh.")).toBe("You can get ₹1.2 lakh.");
   });
 });
 
