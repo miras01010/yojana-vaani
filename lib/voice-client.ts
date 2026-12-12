@@ -128,11 +128,25 @@ export function startBrowserRecognition(lang: Language) {
 // ---------- Speaking ----------
 
 let current: HTMLAudioElement | null = null;
+let seq = 0; // bumps on every new clip or stop, so a slow download can't start playing late
 
 export function stopSpeaking() {
+  seq += 1;
   current?.pause();
   current = null;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+/** Pause the clip that is playing, keeping its place. */
+export function pauseSpeaking() {
+  current?.pause();
+  if ("speechSynthesis" in window) speechSynthesis.pause();
+}
+
+/** Carry on from where it was paused. */
+export function resumeSpeaking() {
+  current?.play().catch(() => {});
+  if ("speechSynthesis" in window) speechSynthesis.resume();
 }
 
 /**
@@ -156,8 +170,9 @@ async function findVoice(lang: Language): Promise<SpeechSynthesisVoice | undefin
 }
 
 /** Returns how the text was spoken, or "none" if no voice exists for this language. */
-export async function speak(text: string, lang: Language): Promise<"server" | "browser" | "none"> {
+export async function speak(text: string, lang: Language, onEnd?: () => void): Promise<"server" | "browser" | "none" | "stopped"> {
   stopSpeaking();
+  const mine = seq;
   try {
     const res = await fetch("/api/tts", {
       method: "POST",
@@ -165,9 +180,14 @@ export async function speak(text: string, lang: Language): Promise<"server" | "b
       body: JSON.stringify({ text, language: lang }),
     });
     if (res.ok) {
-      const url = URL.createObjectURL(await res.blob());
+      const blob = await res.blob();
+      if (mine !== seq) return "stopped"; // stopped while downloading
+      const url = URL.createObjectURL(blob);
       current = new Audio(url);
-      current.onended = () => URL.revokeObjectURL(url);
+      current.onended = () => {
+        URL.revokeObjectURL(url);
+        onEnd?.();
+      };
       await current.play();
       return "server";
     }
@@ -176,10 +196,12 @@ export async function speak(text: string, lang: Language): Promise<"server" | "b
   }
   if (!("speechSynthesis" in window)) return "none";
   const voice = await findVoice(lang);
+  if (mine !== seq) return "stopped";
   if (!voice && lang === "or") return "none";
   const u = new SpeechSynthesisUtterance(text);
   u.lang = BCP47[lang];
   if (voice) u.voice = voice;
+  u.onend = () => onEnd?.();
   speechSynthesis.speak(u);
   return "browser";
 }

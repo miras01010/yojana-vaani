@@ -9,6 +9,8 @@ import {
   speak,
   startBrowserRecognition,
   startRecording,
+  pauseSpeaking,
+  resumeSpeaking,
   stopSpeaking,
 } from "@/lib/voice-client";
 import { ApplyPlan } from "./components/ApplyPlan";
@@ -16,7 +18,8 @@ import { PrunePanel } from "./components/PrunePanel";
 import { SchemeCard, type SchemeView } from "./components/SchemeCard";
 import { EXAMPLES, LANG_LABEL, T } from "./ui-text";
 
-type Msg = { role: "user" | "bot"; text: string };
+type Msg = { role: "user" | "bot"; text: string; id: number };
+type Voice = { id: number; state: "loading" | "playing" | "paused" };
 type Listening = { stop: () => Promise<string | Blob>; cancel: () => void; kind: "gnani" | "browser" };
 
 const PROFILE_LABELS: Partial<Record<ProfileField, (v: never) => string>> = {
@@ -55,25 +58,9 @@ export default function Home() {
   const [showDetails, setShowDetails] = useState(false);
   const [config, setConfig] = useState<{ gnani: boolean; sarvam?: boolean; mock: boolean } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const [muted, setMuted] = useState(false);
-  const mutedRef = useRef(false);
+  const nextId = useRef(1);
+  const [voice, setVoice] = useState<Voice | null>(null);
   const t = T[lang];
-
-  // Sound on/off, remembered across visits. Muted: nothing plays on its own; replay still works.
-  useEffect(() => {
-    if (localStorage.getItem("muted") === "1") {
-      mutedRef.current = true;
-      setMuted(true);
-    }
-  }, []);
-
-  function toggleMute() {
-    const next = !mutedRef.current;
-    mutedRef.current = next;
-    setMuted(next);
-    localStorage.setItem("muted", next ? "1" : "0");
-    if (next) stopSpeaking();
-  }
 
   useEffect(() => {
     fetch("/api/config")
@@ -91,18 +78,43 @@ export default function Home() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, busy]);
 
-  async function say(text: string, language: Language) {
-    const how = await speak(text, language);
-    setNotice(how === "none" ? T[language].noVoice : null);
+  // Speak one chat message. The message's play/pause button follows `voice`.
+  async function say(text: string, language: Language, id: number) {
+    setVoice({ id, state: "loading" });
+    const done = () => setVoice((v) => (v?.id === id ? null : v));
+    const how = await speak(text, language, done);
+    if (how === "server" || how === "browser") setVoice((v) => (v?.id === id ? { id, state: "playing" } : v));
+    else done();
+    if (how !== "stopped") setNotice(how === "none" ? T[language].noVoice : null);
+  }
+
+  function stopVoice() {
+    stopSpeaking();
+    setVoice(null);
+  }
+
+  function togglePlay(m: Msg) {
+    if (voice?.id !== m.id) return say(m.text, lang, m.id);
+    if (voice.state === "playing") {
+      pauseSpeaking();
+      setVoice({ id: m.id, state: "paused" });
+    } else if (voice.state === "paused") {
+      resumeSpeaking();
+      setVoice({ id: m.id, state: "playing" });
+    } else stopVoice();
+  }
+
+  function botMsg(text: string): Msg {
+    return { role: "bot", text, id: nextId.current++ };
   }
 
   async function send(text: string) {
     const clean = text.trim();
     if (!clean || busy) return;
-    stopSpeaking();
+    stopVoice();
     setInput("");
     setNotice(null);
-    setMessages((m) => [...m, { role: "user", text: clean }]);
+    setMessages((m) => [...m, { role: "user", text: clean, id: nextId.current++ }]);
     setBusy(true);
     try {
       const res = await fetch("/api/chat", {
@@ -118,10 +130,11 @@ export default function Home() {
       if (data.followUp) setQuestionsAsked((n) => n + 1);
       setReceipts((r) => [...r, ...data.receipts]);
       setMasked((m) => [...new Set([...m, ...data.privacy.maskedLocally])]);
-      setMessages((m) => [...m, { role: "bot", text: data.reply }]);
-      if (!mutedRef.current) say(data.reply, lang);
+      const reply = botMsg(data.reply);
+      setMessages((m) => [...m, reply]);
+      say(reply.text, lang, reply.id);
     } catch (e) {
-      setMessages((m) => [...m, { role: "bot", text: e instanceof Error ? e.message : "Something went wrong." }]);
+      setMessages((m) => [...m, botMsg(e instanceof Error ? e.message : "Something went wrong.")]);
     } finally {
       setBusy(false);
     }
@@ -130,7 +143,7 @@ export default function Home() {
   async function switchLanguage(next: Language) {
     if (next === lang) return;
     setLang(next);
-    stopSpeaking();
+    stopVoice();
     if (messages.length === 0 || busy) return;
     // Same answer, new language: one short AI call, no re-extraction.
     setBusy(true);
@@ -143,8 +156,9 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setReceipts((r) => [...r, ...data.receipts]);
-      setMessages((m) => [...m, { role: "bot", text: data.reply }]);
-      if (!mutedRef.current) say(data.reply, next);
+      const reply = botMsg(data.reply);
+      setMessages((m) => [...m, reply]);
+      say(reply.text, next, reply.id);
     } catch {
       // Keep the old answer if this fails.
     } finally {
@@ -178,7 +192,7 @@ export default function Home() {
       return;
     }
 
-    stopSpeaking();
+    stopVoice();
     setNotice(null);
     try {
       if (config?.gnani || (lang === "or" && config?.sarvam)) {
@@ -196,7 +210,7 @@ export default function Home() {
   }
 
   function reset() {
-    stopSpeaking();
+    stopVoice();
     listening?.cancel();
     setListening(null);
     setMessages([]);
@@ -233,20 +247,6 @@ export default function Home() {
               <div className="font-deva-display text-[15px] text-[#d8c8a6]">योजना वाणी · ଯୋଜନା ବାଣୀ</div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleMute}
-            aria-pressed={muted}
-            aria-label={muted ? t.soundOff : t.soundOn}
-            title={muted ? t.soundOff : t.soundOn}
-            className="hov-pop flex min-h-[46px] min-w-[46px] items-center justify-center rounded-full border border-cream/20 bg-cream/10 text-cream hover:bg-cream/20"
-          >
-            <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 9v6h4l5 4V5L8 9H4Z" />
-              {muted ? <path d="m17 9 5 6m0-6-5 6" /> : <path d="M16 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" />}
-            </svg>
-          </button>
           <div
             role="group"
             aria-label="Language"
@@ -265,7 +265,6 @@ export default function Home() {
                 {LANG_LABEL[l]}
               </button>
             ))}
-          </div>
           </div>
         </div>
         <div className="ikat" aria-hidden />
@@ -403,16 +402,11 @@ export default function Home() {
                       <Seal size={34} />
                       <div className="hov rounded-[18px_18px_18px_4px] border border-ink/10 bg-card px-4 py-3 shadow-[0_2px_6px_rgba(40,26,10,0.05)]">
                         {m.text}
-                        <button
-                          type="button"
-                          onClick={() => say(m.text, lang)}
-                          className="ml-2 inline-flex align-middle text-indigo/70 hover:text-sindoor"
-                          aria-label="Play this answer aloud"
-                        >
-                          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                            <path d="M4 9v6h4l5 4V5L8 9H4Zm12 0a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11" />
-                          </svg>
-                        </button>
+                        <PlayButton
+                          state={voice?.id === m.id ? voice.state : "idle"}
+                          onClick={() => togglePlay(m)}
+                          labels={{ play: t.playAnswer, pause: t.pauseAnswer }}
+                        />
                       </div>
                     </div>
                   ),
@@ -668,5 +662,33 @@ function Badge({ tone, title, value }: { tone: "good" | "sindoor"; title: string
         <div className="num font-num text-[20px] leading-tight font-semibold text-sindoor">{value}</div>
       </div>
     </div>
+  );
+}
+
+/** Play / pause for one chat message. */
+function PlayButton({ state, onClick, labels }: { state: "idle" | Voice["state"]; onClick: () => void; labels: { play: string; pause: string } }) {
+  const playing = state === "playing" || state === "loading";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={playing ? labels.pause : labels.play}
+      title={playing ? labels.pause : labels.play}
+      aria-pressed={playing}
+      className={`ml-2 inline-flex h-7 w-7 items-center justify-center rounded-full align-middle transition-colors ${
+        state === "idle" ? "text-indigo/70 hover:bg-indigo-soft hover:text-sindoor" : "bg-indigo text-cream"
+      } ${state === "loading" ? "animate-pulse" : ""}`}
+    >
+      {playing ? (
+        <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="5" width="4" height="14" rx="1" />
+          <rect x="14" y="5" width="4" height="14" rx="1" />
+        </svg>
+      ) : (
+        <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+        </svg>
+      )}
+    </button>
   );
 }
