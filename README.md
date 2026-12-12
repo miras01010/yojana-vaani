@@ -58,7 +58,7 @@ the single question that settles the most schemes at once.
 
 | Track | What it does here | Where to look |
 |---|---|---|
-| **Prune** | Every AI call (pulling out facts, writing the reply) goes through Prune's gateway. The Gemini key lives in Prune's vault; this app only holds a Prune key, on the server. I use Prune's **response cache**, and switch it off with `X-Prune-Cache: off` when retrying a bad answer so a cached empty reply can't come back. When one Gemini model hits its free-tier limit the app moves to the next (3.5 Flash Lite → 2.5 Flash Lite → 2.5 Flash → 3.5 Flash). The page shows **Prune's receipt** for the conversation: calls, cache hits, routed model, tokens and cost saved, masked personal data and the signed receipt. | `lib/llm.ts`, `app/components/PrunePanel.tsx` |
+| **Prune** | Every AI call (pulling out facts, writing the reply) goes through Prune's gateway. The Gemini key lives in Prune's vault; this app only holds a Prune key, on the server. I use Prune's **response cache**, and switch it off with `X-Prune-Cache: off` when retrying a bad answer so a cached empty reply can't come back. The call that carries the person's own words is sent with **`X-Prune-Injection: block`**, so Prune Shield refuses prompt-injection attempts before they reach the model, and the app answers politely instead of failing. Every call is tagged with **`X-Prune-Feature-Id`** (`extract-facts`, `write-reply`) so spend is grouped by feature. When one Gemini model hits its free-tier limit the app moves to the next (3.5 Flash Lite → 2.5 Flash Lite → 2.5 Flash → 3.5 Flash). The page shows **Prune's receipt** for the conversation: calls, cache hits, routed model, tokens and cost saved, masked personal data, the injection guard, feature tags and the signed receipt. | `lib/llm.ts`, `app/api/chat/route.ts`, `app/components/PrunePanel.tsx` |
 | **Gnani.ai** | Listens (Prisma v3, auto-detects the language) and speaks (Timbre v3) for Hindi and English. Gnani doesn't do Odia yet, so Odia goes to Sarvam: Saaras v4 listens, Bulbul v3 speaks. Every answer has its own play/pause button. | `lib/gnani.ts`, `lib/sarvam.ts`, `app/api/stt`, `app/api/tts` |
 | **ArgosX** | Keys only on the server. JSON inputs checked with zod; the speech route accepts only a WAV under 30 seconds. Every route that takes input is rate-limited. Aadhaar, phone, PAN, email and account numbers are masked before any AI sees them. Strict headers: CSP, HSTS, no framing, microphone allowed only for this site. Fixed all five things the free scan raised (contrast, share tags, canonical, robots.txt, sitemap), then ran a Pro scan: **VibeScore 100/100**. | `next.config.ts`, `lib/rate-limit.ts`, `lib/privacy.ts` |
 | **Adaption** | I fine-tuned a small model (Qwen3.5-2B) to do the fact-extraction job. Field accuracy went from **19.8% to 86.0%**. Details below. | `scripts/adaption_train.py`, `scripts/score_adaption_model.ipynb` |
@@ -137,7 +137,7 @@ You'll need Node.js 20 or later.
 npm install
 cp .env.example .env.local   # add your keys here
 npm run dev                  # http://localhost:3000
-npm test                     # 40 tests: rules engine, privacy, application plan
+npm test                     # 45 tests: rules engine, privacy, application plan
 ```
 
 No keys? It still runs in **demo mode**: simple keyword matching instead of the AI, and your
@@ -162,7 +162,7 @@ browser's built-in voice instead of Gnani.
 **Real, working end to end on the live site:**
 
 - Speaking or typing in Odia, Hindi or English, and hearing the answer back in the same language.
-- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 40 passing tests.
+- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 45 passing tests.
 - The follow-up question that settles the most "maybe" schemes at once.
 - The application plan: merged document checklist, where to go, print, WhatsApp and listen.
 - Personal-number masking, rate limits and security headers, as described above.
