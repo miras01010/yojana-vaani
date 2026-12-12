@@ -23,7 +23,7 @@
   --color-good: #1f5a3e;
   --color-good-soft: #e3efe7;
   --color-bad: #b23a26;
-  --color-accent: #b7791f;
+  --color-accent: #8a5a12; /* darkened from #b7791f to pass WCAG AA (4.5:1) on every background */
 }
 
 body {

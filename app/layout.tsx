@@ -10,10 +10,26 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], wei
 const oriya = Noto_Sans_Oriya({ variable: "--font-oriya", subsets: ["oriya"], weight: ["400", "500", "600"] });
 const oriyaSerif = Noto_Serif_Oriya({ variable: "--font-oriya-serif", subsets: ["oriya"], weight: ["500", "600"] });
 
+const SITE = "https://yojanavaani.vercel.app";
+const TITLE = "Yojana Vaani — find the government schemes you can get";
+const DESCRIPTION =
+  "Speak in Odia, Hindi or English and find out which Odisha and central government schemes you qualify for, what documents to carry and where to apply.";
+
 export const metadata: Metadata = {
-  title: "Yojana Vaani — find the government schemes you can get",
-  description:
-    "Speak in Hindi, English or Odia and find out which Odisha and central government schemes you qualify for, and what documents to carry.",
+  metadataBase: new URL(SITE),
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: SITE,
+    siteName: "Yojana Vaani",
+    title: TITLE,
+    description: DESCRIPTION,
+    locale: "en_IN",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "An Odia farming family by their house and paddy fields" }],
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og.jpg"] },
 };
 
 export const viewport: Viewport = { themeColor: "#1c2450" };
