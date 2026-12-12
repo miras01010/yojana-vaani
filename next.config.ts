@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  async redirects() {
+    // The page's earlier address, so old links keep working.
+    return [{ source: "/measured", destination: "/how-well-it-works", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

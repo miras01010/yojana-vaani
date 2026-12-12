@@ -251,7 +251,7 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-          <Link href="/measured" className="hov hidden rounded-full border border-cream/25 px-3.5 py-2 text-[14px] text-cream hover:bg-cream/10 sm:inline-block">
+          <Link href="/how-well-it-works" className="hov hidden rounded-full border border-cream/25 px-3.5 py-2 text-[14px] text-cream hover:bg-cream/10 sm:inline-block">
             {t.measured}
           </Link>
           <div
@@ -629,7 +629,7 @@ export default function Home() {
             <span className="font-num font-semibold text-cream">Yojana Vaani</span> · {t.footer}
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <Link href="/measured" className="uline text-turmeric">
+            <Link href="/how-well-it-works" className="uline text-turmeric">
               {t.measured}
             </Link>
             <button type="button" onClick={() => setShowDetails((v) => !v)} aria-expanded={showDetails} className="uline text-turmeric">

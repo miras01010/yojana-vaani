@@ -4,9 +4,9 @@ import measured from "@/lib/measured.json";
 import { SCHEMES } from "@/lib/schemes";
 
 export const metadata: Metadata = {
-  title: "Measured, not claimed · Yojana Vaani",
+  title: "How well it works · Yojana Vaani",
   description: "How often the AI understands people, how the rules decide, and what happens when someone tries to trick it. Every number comes from a script anyone can rerun.",
-  alternates: { canonical: "/measured" },
+  alternates: { canonical: "/how-well-it-works" },
 };
 
 const REPO = "https://github.com/miras01010/yojana-vaani";
@@ -34,7 +34,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   );
 }
 
-export default function Measured() {
+export default function HowWellItWorks() {
   const e = measured.extraction;
   const t = measured.tricks;
   const date = new Date(measured.measured_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
@@ -46,13 +46,13 @@ export default function Measured() {
           <Link href="/" className="hov font-num text-[20px] font-semibold">
             ← Yojana Vaani
           </Link>
-          <span className="text-[14px] text-[#d8c8a6]">Measured {date}</span>
+          <span className="text-[14px] text-[#d8c8a6]">Tested {date}</span>
         </div>
         <div className="ikat" aria-hidden />
       </header>
 
       <main className="mx-auto max-w-[1000px] px-4 pb-20 pt-10 sm:px-8">
-        <h1 className="font-display text-[40px] leading-tight text-indigo sm:text-[52px]">Measured, not claimed</h1>
+        <h1 className="font-display text-[40px] leading-tight text-indigo sm:text-[52px]">How well it works</h1>
         <p className="mt-3 max-w-[720px] text-[18px] text-ink/85">
           A scheme finder that is confidently wrong does real harm: someone travels to the block office for help they were never
           going to get. So here is how often this one gets it right, and how it fails. Every number below is produced by{" "}
@@ -183,7 +183,7 @@ export default function Measured() {
           </ul>
         </Section>
 
-        <Section n={4} title="What we haven't measured yet">
+        <Section n={4} title="What we haven't tested yet">
           <ul className="max-w-[720px] list-disc space-y-1.5 pl-5 text-[17px] text-ink/85">
             <li>The test messages are written examples, not recordings of real people. Real speech is messier.</li>
             <li>Speech-to-text accuracy, especially for Odia, is not part of these numbers.</li>

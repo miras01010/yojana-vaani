@@ -1,4 +1,4 @@
-// Produces the numbers on the public /measured page (lib/measured.json). Nothing here is hand-edited.
+// Produces the numbers on the public /how-well-it-works page (lib/measured.json). Nothing here is hand-edited.
 //
 // 1. Fact extraction: the 56 full messages in data/eval.jsonl (English, Hindi, Odia, Hinglish, mixed)
 //    go through the same extractProfile() the app uses (Gemini via Prune). We score every field, and
