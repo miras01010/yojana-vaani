@@ -136,7 +136,7 @@ export function stopSpeaking() {
 }
 
 /** Returns how the text was spoken, or "none" if no voice exists for this language. */
-export async function speak(text: string, lang: Language): Promise<"gnani" | "browser" | "none"> {
+export async function speak(text: string, lang: Language): Promise<"server" | "browser" | "none"> {
   stopSpeaking();
   try {
     const res = await fetch("/api/tts", {
@@ -149,7 +149,7 @@ export async function speak(text: string, lang: Language): Promise<"gnani" | "br
       current = new Audio(url);
       current.onended = () => URL.revokeObjectURL(url);
       await current.play();
-      return "gnani";
+      return "server";
     }
   } catch {
     // fall through to the browser voice

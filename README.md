@@ -35,7 +35,7 @@ information" and the app asks the one question that settles the most schemes.
 | Track | How it is used |
 |---|---|
 | **Prune** | Every AI call goes through Prune's gateway. The Gemini key lives in Prune's vault, not in this app. The page shows Prune's receipt: cache hits, model routing, tokens/cost saved, masked personal data and the signed receipt. |
-| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. |
+| **Gnani.ai** | Speech-to-text (Prisma v3, auto language detection) and text-to-speech (Timbre v3) for Hindi and English. Odia is spoken with Sarvam's Bulbul, because Gnani has no Odia voice yet. |
 | **ArgosX** | Security: keys only on the server, input validation (zod), rate limiting, personal-data masking before any AI call, strict security headers (CSP, HSTS, frame denial, microphone-only permissions). |
 | **Adaption** | *(in progress)* a small model specialized for extracting profiles from Indian-language speech. |
 
@@ -78,5 +78,5 @@ and the browser's own voice instead of Gnani.
 
 ## Limits
 
-- Gnani's text-to-speech doesn't support Odia yet, so Odia answers are shown as text.
+- Gnani's text-to-speech doesn't support Odia yet, so Odia is spoken with Sarvam (optional key). Without it, Odia answers are shown as text.
 - Scheme rules are simplified and were last checked on 12 Dec 2026.
