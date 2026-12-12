@@ -7,7 +7,7 @@ Answers are shown and spoken in English, Hindi or Odia. At the end it builds **y
 plan**: one checklist of papers for all your schemes and where to go for each, to print, send on
 WhatsApp or listen to.
 
-Built solo for **HackOdisha 6.0**.
+Built solo for **HackOdisha 6.0**. **Live:** https://yojanavaani.vercel.app
 
 ## How it works
 
