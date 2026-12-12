@@ -89,7 +89,8 @@ export async function POST(req: Request) {
         reply: BLOCKED_REPLY[body.language],
         profile: known,
         followUp: null,
-        results: toCards(checkAll(known)),
+        // Nothing known yet means nothing to show, rather than 21 "need more information" cards.
+        results: Object.keys(known).length ? toCards(checkAll(known)) : [],
         privacy: { maskedLocally: masked },
         receipts: [err.receipt],
         blocked: err.code,
