@@ -14,3 +14,19 @@ describe("maskPII", () => {
     expect(r.masked).toEqual([]);
   });
 });
+
+import { responseText } from "./llm";
+
+describe("responseText", () => {
+  it("reads OpenAI-style responses", () => {
+    expect(responseText({ choices: [{ message: { content: "hi" } }] })).toBe("hi");
+  });
+  it("reads Gemini-style responses and skips thinking parts", () => {
+    expect(
+      responseText({ candidates: [{ content: { parts: [{ text: "plan", thought: true }, { text: "o" }, { text: "k" }] } }] }),
+    ).toBe("ok");
+  });
+  it("returns empty text for an empty response", () => {
+    expect(responseText({})).toBe("");
+  });
+});

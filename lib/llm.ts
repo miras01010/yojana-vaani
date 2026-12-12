@@ -56,10 +56,38 @@ async function chat(step: PruneReceipt["step"], system: string, user: string, js
     ],
     ...(json ? { response_format: { type: "json_object" as const } } : {}),
   });
-  // Prune adds its receipt as an extra field on the normal response.
-  const meta = (res as unknown as { prune_metadata?: Omit<PruneReceipt, "step" | "latency_ms"> }).prune_metadata ?? {};
-  const receipt: PruneReceipt = { ...meta, step, latency_ms: Date.now() - started };
-  return { text: res.choices[0]?.message?.content ?? "", receipt };
+  // Prune adds its receipt as an extra field on the response.
+  const raw = res as unknown as GatewayResponse;
+  const meta = raw.prune_metadata ?? {};
+  const receipt: PruneReceipt = {
+    ...meta,
+    routed_model: meta.routed_model ?? raw.modelVersion ?? raw.model,
+    step,
+    latency_ms: Date.now() - started,
+  };
+  return { text: responseText(raw), receipt };
+}
+
+/**
+ * For Gemini, Prune returns Google's native format ("candidates") instead of the
+ * OpenAI format ("choices"). Read whichever one came back. Skip Gemini's thinking parts.
+ */
+interface GatewayResponse {
+  choices?: Array<{ message?: { content?: string | null } }>;
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  model?: string;
+  modelVersion?: string;
+  prune_metadata?: Omit<PruneReceipt, "step" | "latency_ms">;
+}
+
+export function responseText(r: GatewayResponse): string {
+  const openai = r.choices?.[0]?.message?.content;
+  if (typeof openai === "string") return openai;
+  const parts = r.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("");
 }
 
 function parseJsonObject(text: string): unknown {
@@ -87,7 +115,7 @@ Never guess. Leave out anything not stated. Use the exact enum values.
 Fields:
 ${FIELD_GUIDE}`;
   const user = JSON.stringify({ already_known: known, message: utterance });
-  const { text, receipt } = await chat("extract", system, user, true, 400);
+  const { text, receipt } = await chat("extract", system, user, true, 1024);
   return { profile: cleanProfile(parseJsonObject(text)), receipt };
 }
 
@@ -103,7 +131,7 @@ Never guess. Use the exact enum values.
 
 Fields:
 ${FIELD_GUIDE}`;
-  const { text, receipt } = await chat("extract", system, JSON.stringify({ already_known: known, message: utterance }), true, 400);
+  const { text, receipt } = await chat("extract", system, JSON.stringify({ already_known: known, message: utterance }), true, 1024);
   return { profile: cleanProfile(parseJsonObject(text)), receipt };
 }
 
@@ -125,7 +153,7 @@ Use ONLY the facts given. Never add a scheme, amount or rule that is not in the 
 If "eligible" is non-empty, name those schemes and their main benefit briefly.
 If "next_question" is set, end by asking it, translated naturally. Ask only that one question.
 If nothing is eligible yet and there is no question, say so kindly and suggest visiting the block office or a Common Service Centre.`;
-  const { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 300);
+  const { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 1024);
   return { text: text.trim(), receipt };
 }
 
