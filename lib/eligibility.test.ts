@@ -189,3 +189,20 @@ describe("schemes added on 12 Dec 2026", () => {
     expect(checkAll(officer).filter((r) => r.status !== "not_eligible").map((r) => r.scheme.id)).toEqual([]);
   });
 });
+
+describe("facts that follow from other facts", () => {
+  it("a widow is not asked whether she is a man or a woman", async () => {
+    const { normalize } = await import("./eligibility");
+    const widow: Profile = { age: 62, is_widow: true, area: "rural", has_ration_card: true, odisha_resident: true };
+    expect(normalize(widow).gender).toBe("female");
+    expect(normalize({ is_pregnant: true }).gender).toBe("female");
+    expect(nextQuestion(checkAll(widow))).not.toBe("gender");
+  });
+
+  it("never overrides a stated gender, and leaves it blank when nothing implies it", async () => {
+    const { normalize } = await import("./eligibility");
+    expect(normalize({ gender: "male", is_widow: true }).gender).toBe("male");
+    expect(normalize({ is_widow: false }).gender).toBeUndefined();
+    expect(normalize({ age: 40 }).gender).toBeUndefined();
+  });
+});

@@ -68,6 +68,8 @@ const ORDER: Record<SchemeStatus, number> = { eligible: 0, maybe: 1, not_eligibl
 /** Fill in facts that follow from others, e.g. a man is not a widow or pregnant. */
 export function normalize(profile: Profile): Profile {
   const p = { ...profile };
+  // A widow or a pregnant woman is a woman: don't ask her "man or woman?". This only fills a blank.
+  if (p.gender === undefined && (p.is_widow === true || p.is_pregnant === true)) p.gender = "female";
   if (p.gender === "male") {
     p.is_widow ??= false;
     p.is_pregnant ??= false;

@@ -3,7 +3,7 @@
 // decides eligibility → AI explains the result in the chosen language.
 
 import { z } from "zod";
-import { checkAll, nextQuestion } from "@/lib/eligibility";
+import { checkAll, nextQuestion, normalize } from "@/lib/eligibility";
 import { extractAnswer, isMock, offlineExtract, offlineReply, ShieldBlocked, writeReply, type PruneReceipt } from "@/lib/llm";
 import { maskPII } from "@/lib/privacy";
 import { cleanProfile, ProfileSchema } from "@/lib/profile";
@@ -92,7 +92,8 @@ export async function POST(req: Request) {
   }
 
   // Step 2: the rules engine decides. No AI involved.
-  const profile = { ...known, ...extracted.profile };
+  // normalize() fills what follows from the facts (a widow is a woman), so it isn't asked again.
+  const profile = normalize({ ...known, ...extracted.profile });
   const results = checkAll(profile);
   const offline = extracted.receipt.fallback === true;
   const asked = body.questionsAsked ?? 0;

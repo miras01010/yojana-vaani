@@ -137,7 +137,7 @@ You'll need Node.js 20 or later.
 npm install
 cp .env.example .env.local   # add your keys here
 npm run dev                  # http://localhost:3000
-npm test                     # 57 tests: rules engine, privacy, application plan, translations
+npm test                     # 59 tests: rules engine, privacy, application plan, translations
 ```
 
 No keys? It still runs in **demo mode**: simple keyword matching instead of the AI, and your
@@ -166,7 +166,7 @@ The live site has a page with the numbers: [yojanavaani.vercel.app/how-well-it-w
 **Real, working end to end on the live site:**
 
 - Speaking or typing in Odia, Hindi or English, and hearing the answer back in the same language.
-- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 57 passing tests. The "how to apply" steps for each scheme are in English, Hindi and Odia (I wrote the Hindi and Odia; the Odia has not been checked by a native speaker yet).
+- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 59 passing tests. The "how to apply" steps for each scheme are in English, Hindi and Odia (I wrote the Hindi and Odia; the Odia has not been checked by a native speaker yet).
 - The follow-up question that settles the most "maybe" schemes at once.
 - The application plan: merged document checklist, where to go, print, WhatsApp and listen.
 - Personal-number masking, rate limits and security headers, as described above.
