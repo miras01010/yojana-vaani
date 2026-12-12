@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { checkAll, nextQuestion } from "@/lib/eligibility";
-import { writeReply } from "@/lib/llm";
+import { offlineReply, writeReply } from "@/lib/llm";
 import { cleanProfile } from "@/lib/profile";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -20,14 +20,15 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400 });
 
+  const profile = cleanProfile(parsed.data.profile);
+  const results = checkAll(profile);
   try {
-    const profile = cleanProfile(parsed.data.profile);
-    const results = checkAll(profile);
     const followUp = parsed.data.askAgain === false ? undefined : nextQuestion(results);
     const reply = await writeReply(parsed.data.language, results, followUp, false, [], profile.gender);
     return Response.json({ reply: reply.text, followUp: followUp ?? null, receipts: [reply.receipt] });
   } catch (err) {
-    console.error("reply failed:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
-    return Response.json({ error: "The assistant is not available right now." }, { status: 502 });
+    console.error("reply failed, answering offline:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
+    const reply = offlineReply(parsed.data.language, results);
+    return Response.json({ reply: reply.text, followUp: null, receipts: [reply.receipt], fallback: true });
   }
 }

@@ -21,6 +21,7 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
   const guarded = receipts.some((r) => r.injection_guard === "block");
   const blocked = receipts.filter((r) => r.shield_blocked).length;
   const features = [...new Set(receipts.map((r) => r.feature).filter(Boolean))];
+  const offline = receipts.filter((r) => r.fallback && r.step === "reply").length;
 
   return (
     <section aria-label="AI gateway report" className="rounded-xl border border-line bg-white p-4 text-sm shadow-sm">
@@ -43,6 +44,11 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
         <p className="mt-1 text-xs text-muted">
           Prompt-injection guard: {guarded ? "on, blocks" : "off"}
           {blocked > 0 && <strong className="text-ink"> · {blocked} message{blocked > 1 ? "s" : ""} blocked</strong>}
+        </p>
+      )}
+      {offline > 0 && (
+        <p className="mt-1 text-xs text-muted">
+          Prune unreachable {offline === 1 ? "once" : `${offline} times`}: answered with the offline fallback.
         </p>
       )}
       {features.length > 0 && (

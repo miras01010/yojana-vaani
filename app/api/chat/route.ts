@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { checkAll, nextQuestion } from "@/lib/eligibility";
-import { extractAnswer, isMock, ShieldBlocked, writeReply, type PruneReceipt } from "@/lib/llm";
+import { extractAnswer, isMock, offlineExtract, offlineReply, ShieldBlocked, writeReply, type PruneReceipt } from "@/lib/llm";
 import { maskPII } from "@/lib/privacy";
 import { cleanProfile, ProfileSchema } from "@/lib/profile";
 import { rateLimit } from "@/lib/rate-limit";
@@ -98,7 +98,21 @@ export async function POST(req: Request) {
       });
     }
     // Log the detail on the server, never send it (it may include provider details) to the browser.
-    console.error("chat failed:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
-    return Response.json({ error: "The assistant is not available right now. Please try again." }, { status: 502 });
+    console.error("chat failed, answering offline:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
+    // Prune couldn't be reached: pick out facts with keyword matching, let the rules engine
+    // decide as usual, and answer with a fixed reply in the person's language.
+    const profile = { ...known, ...offlineExtract(safeText, body.lastQuestion) };
+    const results = checkAll(profile);
+    const reply = offlineReply(body.language, results);
+    return Response.json({
+      reply: reply.text,
+      profile,
+      followUp: null,
+      results: Object.keys(profile).length ? toCards(results) : [],
+      privacy: { maskedLocally: masked },
+      receipts: [{ step: "extract", fallback: true, latency_ms: 0 }, reply.receipt],
+      fallback: true,
+      mock: false,
+    });
   }
 }

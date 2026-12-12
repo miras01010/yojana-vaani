@@ -28,6 +28,8 @@ export interface PruneReceipt {
   injection_guard?: "block";
   /** Set when Prune Shield refused the call, e.g. "prompt_injection". */
   shield_blocked?: string;
+  /** True when Prune could not be reached and the app answered with its offline fallback. */
+  fallback?: boolean;
 }
 
 /** Feature tags, so Prune's dashboard and receipts group spend by what the app was doing. */
@@ -87,8 +89,14 @@ export function modelChain(): string[] {
   return preferred ? [preferred, ...chain.filter((m) => m !== preferred)] : chain;
 }
 
-function isRateLimit(err: unknown) {
-  return typeof err === "object" && err !== null && (err as { status?: number }).status === 429;
+/**
+ * Errors worth trying the next model for: a rate limit (429), a gateway or provider hiccup
+ * (5xx), or no HTTP status at all (timeout, dropped connection).
+ */
+export function isTransient(err: unknown) {
+  if (typeof err !== "object" || err === null) return false;
+  const status = (err as { status?: number }).status;
+  return status === undefined || status === 429 || status >= 500;
 }
 
 async function chat(
@@ -109,6 +117,8 @@ async function chat(
   let res: unknown;
   let lastErr: unknown;
   for (const model of modelChain()) {
+    // Don't start another model once 20 s have gone; the caller falls back instead.
+    if (lastErr !== undefined && Date.now() - started > 20_000) break;
     try {
       res = await getClient().chat.completions.create({
         model,
@@ -130,8 +140,9 @@ async function chat(
         });
       }
       lastErr = err;
-      if (!isRateLimit(err)) throw err;
-      console.warn(`${model} is rate-limited, trying the next model`);
+      if (!isTransient(err)) throw err;
+      const status = (err as { status?: number }).status ?? "no status";
+      console.warn(`${model} failed (${status}), trying the next model`);
     }
   }
   if (res === undefined) throw lastErr;
@@ -407,4 +418,35 @@ function mockReply(
   }
   const a = names ? `You look eligible for: ${names}.` : "";
   return `[demo mode] ${facts.next_question ? `${a} One question: ${facts.next_question}` : a}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Offline fallback: used when Prune can't be reached at all, so the person still gets an answer.
+// Facts are picked out with simple keyword matching and the rules engine decides as usual.
+
+/** Pull out what simple keyword matching can find, without any AI call. */
+export function offlineExtract(utterance: string, lastQuestion?: ProfileField): Profile {
+  return lastQuestion ? mockAnswer(utterance, lastQuestion) : mockExtract(utterance);
+}
+
+const OFFLINE_TEXT: Record<Language, { found: (names: string) => string; none: string }> = {
+  en: {
+    found: (n) => `I'm having trouble reaching the AI right now, so this is a quick check. You look eligible for: ${n}. Tell me more about yourself to check other schemes.`,
+    none: "I'm having trouble reaching the AI right now, so this is a quick check, and no scheme matches yet. Please tell me your age, your work and whether you have land.",
+  },
+  hi: {
+    found: (n) => `अभी AI से जुड़ने में दिक्कत है, इसलिए यह एक छोटी जाँच है। आप इन योजनाओं के पात्र लगते हैं: ${n}। दूसरी योजनाएँ देखने के लिए अपने बारे में और बताइए।`,
+    none: "अभी AI से जुड़ने में दिक्कत है, इसलिए यह एक छोटी जाँच है और अभी कोई योजना नहीं मिली। कृपया अपनी उम्र, काम और ज़मीन के बारे में बताइए।",
+  },
+  or: {
+    found: (n) => `ବର୍ତ୍ତମାନ AI ସହ ଯୋଗାଯୋଗ କରିବାରେ ଅସୁବିଧା ହେଉଛି, ତେଣୁ ଏହା ଏକ ଛୋଟ ଯାଞ୍ଚ। ଆପଣ ଏହି ଯୋଜନାଗୁଡ଼ିକ ପାଇଁ ଯୋଗ୍ୟ ଲାଗୁଛନ୍ତି: ${n}। ଅନ୍ୟ ଯୋଜନା ଦେଖିବା ପାଇଁ ଆପଣଙ୍କ ବିଷୟରେ ଆହୁରି କୁହନ୍ତୁ।`,
+    none: "ବର୍ତ୍ତମାନ AI ସହ ଯୋଗାଯୋଗ କରିବାରେ ଅସୁବିଧା ହେଉଛି, ତେଣୁ ଏହା ଏକ ଛୋଟ ଯାଞ୍ଚ ଏବଂ ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଯୋଜନା ମିଳିଲା ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ବୟସ, କାମ ଏବଂ ଜମି ବିଷୟରେ କୁହନ୍ତୁ।",
+  },
+};
+
+/** A short, fixed reply in the person's language, built from the rules engine's results. */
+export function offlineReply(language: Language, results: SchemeResult[]): { text: string; receipt: PruneReceipt } {
+  const names = results.filter((r) => r.status === "eligible").slice(0, 4).map((r) => r.scheme.name).join(", ");
+  const t = OFFLINE_TEXT[language];
+  return { text: names ? t.found(names) : t.none, receipt: { step: "reply", fallback: true, latency_ms: 0 } };
 }
