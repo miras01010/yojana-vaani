@@ -40,7 +40,7 @@ const PROFILE_LABELS: Partial<Record<ProfileField, (v: never) => string>> = {
 };
 
 export default function Home() {
-  const [lang, setLang] = useState<Language>("hi");
+  const [lang, setLang] = useState<Language>("en");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [profile, setProfile] = useState<Profile>({});
   const [results, setResults] = useState<SchemeView[]>([]);

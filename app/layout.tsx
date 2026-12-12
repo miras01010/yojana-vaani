@@ -21,7 +21,7 @@ export const viewport: Viewport = { themeColor: "#1c2450" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="hi"
+      lang="en"
       className={`${mukta.variable} ${tiro.variable} ${fraunces.variable} ${oriya.variable} ${oriyaSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
