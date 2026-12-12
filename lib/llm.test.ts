@@ -11,6 +11,10 @@ describe("Prune Shield detection", () => {
     expect(shieldCode({ status: 403, headers: new Headers(), error: { code: "prompt_injection" } })).toBe("prompt_injection");
   });
 
+  it("treats a bare 403 from in front of the gateway as a refusal", () => {
+    expect(shieldCode({ status: 403, headers: new Headers() })).toBe("refused");
+  });
+
   it("does not treat a rate limit or other errors as a Shield block", () => {
     expect(shieldCode({ status: 429, headers: new Headers({ "X-Prune-Shield-Code": "rate_limit" }) })).toBeUndefined();
     expect(shieldCode(new Error("network down"))).toBeUndefined();

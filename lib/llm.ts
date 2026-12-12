@@ -46,11 +46,16 @@ export class ShieldBlocked extends Error {
   }
 }
 
+/** Refusals caused by the message itself; other Shield codes (e.g. model_blocked) are setup errors. */
+const MESSAGE_REFUSALS = new Set(["prompt_injection", "canary_leak", "refused"]);
+
 export function shieldCode(err: unknown): string | undefined {
   if (typeof err !== "object" || err === null) return undefined;
   const e = err as { status?: number; headers?: Headers; error?: { code?: string } };
   if (e.status !== 403) return undefined;
-  return e.headers?.get?.("x-prune-shield-code") ?? e.error?.code ?? undefined;
+  // A 403 without Prune's code still means the request was refused before reaching the model
+  // (e.g. by the firewall in front of the gateway), so it is treated as a block too.
+  return e.headers?.get?.("x-prune-shield-code") ?? e.error?.code ?? "refused";
 }
 
 const LANGUAGE_NAME: Record<Language, string> = {
@@ -118,7 +123,7 @@ async function chat(
       break;
     } catch (err) {
       const code = shieldCode(err);
-      if (code) {
+      if (code && MESSAGE_REFUSALS.has(code)) {
         throw new ShieldBlocked(code, {
           step, feature: FEATURE[step], injection_guard: guard, shield_blocked: code,
           latency_ms: Date.now() - started,
