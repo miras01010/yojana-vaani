@@ -22,6 +22,35 @@ export interface PruneReceipt {
   receipt_signing_key_id?: string;
   latency_ms: number;
   mock?: boolean;
+  /** The Prune feature tag sent with this call (X-Prune-Feature-Id). */
+  feature?: string;
+  /** "block" when this call asked Prune to block prompt injection (X-Prune-Injection). */
+  injection_guard?: "block";
+  /** Set when Prune Shield refused the call, e.g. "prompt_injection". */
+  shield_blocked?: string;
+}
+
+/** Feature tags, so Prune's dashboard and receipts group spend by what the app was doing. */
+export const FEATURE: Record<PruneReceipt["step"], string> = {
+  extract: "extract-facts",
+  reply: "write-reply",
+};
+
+/**
+ * Thrown when Prune Shield blocks a call (HTTP 403 with X-Prune-Shield-Code, e.g.
+ * "prompt_injection"). It is not a rate limit, so we don't fall through to the next model.
+ */
+export class ShieldBlocked extends Error {
+  constructor(public code: string, public receipt: PruneReceipt) {
+    super(`Prune Shield blocked the request: ${code}`);
+  }
+}
+
+export function shieldCode(err: unknown): string | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  const e = err as { status?: number; headers?: Headers; error?: { code?: string } };
+  if (e.status !== 403) return undefined;
+  return e.headers?.get?.("x-prune-shield-code") ?? e.error?.code ?? undefined;
 }
 
 const LANGUAGE_NAME: Record<Language, string> = {
@@ -66,6 +95,12 @@ async function chat(
   opts: { noCache?: boolean } = {},
 ) {
   const started = Date.now();
+  // The person's own words only reach the AI in the extract step, so that is where
+  // prompt injection is blocked. Every call is tagged with its feature.
+  const guard = step === "extract" ? ("block" as const) : undefined;
+  const headers: Record<string, string> = { "X-Prune-Feature-Id": FEATURE[step] };
+  if (guard) headers["X-Prune-Injection"] = guard;
+  if (opts.noCache) headers["X-Prune-Cache"] = "off";
   let res: unknown;
   let lastErr: unknown;
   for (const model of modelChain()) {
@@ -79,9 +114,16 @@ async function chat(
           { role: "user", content: user },
         ],
         ...(json ? { response_format: { type: "json_object" as const } } : {}),
-      }, opts.noCache ? { headers: { "X-Prune-Cache": "off" } } : undefined);
+      }, { headers });
       break;
     } catch (err) {
+      const code = shieldCode(err);
+      if (code) {
+        throw new ShieldBlocked(code, {
+          step, feature: FEATURE[step], injection_guard: guard, shield_blocked: code,
+          latency_ms: Date.now() - started,
+        });
+      }
       lastErr = err;
       if (!isRateLimit(err)) throw err;
       console.warn(`${model} is rate-limited, trying the next model`);
@@ -95,6 +137,8 @@ async function chat(
     ...meta,
     routed_model: meta.routed_model ?? raw.modelVersion ?? raw.model,
     step,
+    feature: FEATURE[step],
+    injection_guard: guard,
     latency_ms: Date.now() - started,
   };
   return { text: responseText(raw), receipt };
@@ -297,7 +341,7 @@ export function stripGreeting(text: string): string {
 // ---------- Mock mode: lets the whole app run before the keys are set up. ----------
 
 function mockReceipt(step: PruneReceipt["step"]): PruneReceipt {
-  return { step, mock: true, latency_ms: 0 };
+  return { step, mock: true, latency_ms: 0, feature: FEATURE[step] };
 }
 
 function mockExtract(t: string): Profile {

@@ -4,11 +4,11 @@
 
 import { z } from "zod";
 import { checkAll, nextQuestion } from "@/lib/eligibility";
-import { extractAnswer, isMock, writeReply, type PruneReceipt } from "@/lib/llm";
+import { extractAnswer, isMock, ShieldBlocked, writeReply, type PruneReceipt } from "@/lib/llm";
 import { maskPII } from "@/lib/privacy";
 import { cleanProfile, ProfileSchema } from "@/lib/profile";
 import { rateLimit } from "@/lib/rate-limit";
-import type { ProfileField } from "@/lib/types";
+import type { Language, ProfileField, SchemeResult } from "@/lib/types";
 
 const Body = z.object({
   text: z.string().trim().min(1).max(600),
@@ -18,6 +18,30 @@ const Body = z.object({
   questionsAsked: z.number().int().min(0).max(50).optional(),
   alreadyTold: z.array(z.string().max(40)).max(50).optional(), // scheme ids already announced
 });
+
+/** Said when Prune Shield blocks a message as a prompt-injection attempt. */
+const BLOCKED_REPLY: Record<Language, string> = {
+  en: "That message looked like an instruction to the AI rather than something about you, so I didn't pass it on. Please just tell me about yourself: your age, your work and your family.",
+  hi: "यह संदेश आपके बारे में जानकारी के बजाय AI के लिए एक निर्देश जैसा लगा, इसलिए मैंने इसे आगे नहीं भेजा। कृपया अपने बारे में बताइए: आपकी उम्र, काम और परिवार।",
+  or: "ଏହି ବାର୍ତ୍ତାଟି ଆପଣଙ୍କ ବିଷୟରେ ସୂଚନା ବଦଳରେ AI ପାଇଁ ଏକ ନିର୍ଦ୍ଦେଶ ପରି ଲାଗିଲା, ତେଣୁ ମୁଁ ଏହାକୁ ଆଗକୁ ପଠାଇଲି ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ବିଷୟରେ କୁହନ୍ତୁ: ଆପଣଙ୍କ ବୟସ, କାମ ଏବଂ ପରିବାର।",
+};
+
+function toCards(results: SchemeResult[]) {
+  return results.map((r) => ({
+    id: r.scheme.id,
+    name: r.scheme.name,
+    level: r.scheme.level,
+    category: r.scheme.category,
+    benefit: r.scheme.benefit,
+    yearlyCash: r.scheme.yearlyCash ?? null,
+    documents: r.scheme.documents,
+    howToApply: r.scheme.howToApply,
+    sourceUrl: r.scheme.sourceUrl,
+    caveat: r.scheme.caveat ?? null,
+    status: r.status,
+    checks: r.checks.map((c) => ({ label: c.label, status: c.status })),
+  }));
+}
 
 /** After this many follow-up questions, stop asking and just summarise. */
 const MAX_QUESTIONS = 4;
@@ -52,27 +76,28 @@ export async function POST(req: Request) {
       reply: reply.text,
       profile,
       followUp: followUp ?? null,
-      results: results.map((r) => ({
-        id: r.scheme.id,
-        name: r.scheme.name,
-        level: r.scheme.level,
-        category: r.scheme.category,
-        benefit: r.scheme.benefit,
-        yearlyCash: r.scheme.yearlyCash ?? null,
-        documents: r.scheme.documents,
-        howToApply: r.scheme.howToApply,
-        sourceUrl: r.scheme.sourceUrl,
-        caveat: r.scheme.caveat ?? null,
-        status: r.status,
-        checks: r.checks.map((c) => ({ label: c.label, status: c.status })),
-      })),
+      results: toCards(results),
       privacy: { maskedLocally: masked },
       receipts,
       mock: isMock(),
     });
   } catch (err) {
+    if (err instanceof ShieldBlocked) {
+      // Prune refused the message (e.g. a prompt-injection attempt). Nothing reached the model.
+      // Keep what we already knew and ask the person to just talk about themselves.
+      return Response.json({
+        reply: BLOCKED_REPLY[body.language],
+        profile: known,
+        followUp: null,
+        results: toCards(checkAll(known)),
+        privacy: { maskedLocally: masked },
+        receipts: [err.receipt],
+        blocked: err.code,
+        mock: false,
+      });
+    }
     // Log the detail on the server, never send it (it may include provider details) to the browser.
-    console.error("chat failed:", err instanceof Error ? err.message : err);
+    console.error("chat failed:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
     return Response.json({ error: "The assistant is not available right now. Please try again." }, { status: 502 });
   }
 }

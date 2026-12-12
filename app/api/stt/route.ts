@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     const result = odia ? await transcribeOdia(audio) : await transcribe(audio);
     return Response.json(result);
   } catch (err) {
-    console.error("stt failed:", err instanceof Error ? err.message : err);
+    console.error("stt failed:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
     return Response.json({ error: "Could not understand the audio. Please try again." }, { status: 502 });
   }
 }

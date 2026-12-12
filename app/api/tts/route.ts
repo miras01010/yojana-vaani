@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store", "X-Voice-Provider": useSarvam ? "sarvam" : "gnani" },
     });
   } catch (err) {
-    console.error("tts failed:", err instanceof Error ? err.message : err);
+    console.error("tts failed:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
     return Response.json({ error: "Voice is not available right now." }, { status: 502 });
   }
 }

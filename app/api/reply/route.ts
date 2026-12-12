@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     const reply = await writeReply(parsed.data.language, results, followUp, false, [], profile.gender);
     return Response.json({ reply: reply.text, followUp: followUp ?? null, receipts: [reply.receipt] });
   } catch (err) {
-    console.error("reply failed:", err instanceof Error ? err.message : err);
+    console.error("reply failed:", (err instanceof Error ? err.message : String(err)).slice(0, 200));
     return Response.json({ error: "The assistant is not available right now." }, { status: 502 });
   }
 }

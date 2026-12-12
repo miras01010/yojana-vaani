@@ -2,7 +2,8 @@
 
 import type { PruneReceipt } from "@/lib/llm";
 
-// Shows what Prune did on each AI call: cache, model routing, tokens saved, masking, signed receipt.
+// Shows what Prune did on each AI call: cache, model routing, tokens saved, masking,
+// prompt-injection guard, feature tags and the signed receipt.
 
 export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt[]; maskedLocally: string[] }) {
   if (receipts.length === 0) return null;
@@ -17,6 +18,9 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
   const masked = new Set([...maskedLocally, ...receipts.flatMap((r) => r.pii_shield?.fields_masked ?? [])]);
   const last = receipts[receipts.length - 1];
   const mock = receipts.every((r) => r.mock);
+  const guarded = receipts.some((r) => r.injection_guard === "block");
+  const blocked = receipts.filter((r) => r.shield_blocked).length;
+  const features = [...new Set(receipts.map((r) => r.feature).filter(Boolean))];
 
   return (
     <section aria-label="AI gateway report" className="rounded-xl border border-line bg-white p-4 text-sm shadow-sm">
@@ -35,11 +39,22 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
       <p className="mt-3 text-xs text-muted">
         Personal data masked: {masked.size ? [...masked].join(", ") : "none found"}
       </p>
+      {!mock && (
+        <p className="mt-1 text-xs text-muted">
+          Prompt-injection guard: {guarded ? "on, blocks" : "off"}
+          {blocked > 0 && <strong className="text-ink"> · {blocked} message{blocked > 1 ? "s" : ""} blocked</strong>}
+        </p>
+      )}
+      {features.length > 0 && (
+        <p className="mt-1 text-xs text-muted">Spend tagged by feature: {features.join(", ")}</p>
+      )}
 
       <details className="mt-2 text-xs">
         <summary className="cursor-pointer text-muted">Last signed receipt</summary>
         <dl className="mt-2 space-y-1 font-mono break-all">
           <Row k="step" v={last.step} />
+          <Row k="feature" v={last.feature} />
+          <Row k="shield" v={last.shield_blocked ? `blocked (${last.shield_blocked})` : undefined} />
           <Row k="model" v={last.routed_model ?? last.original_model} />
           <Row k="optimizations" v={last.optimizations_applied?.join(", ")} />
           <Row k="latency" v={`${last.latency_ms} ms`} />
