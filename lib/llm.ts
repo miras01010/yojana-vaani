@@ -26,8 +26,8 @@ export interface PruneReceipt {
 
 const LANGUAGE_NAME: Record<Language, string> = {
   en: "simple English",
-  hi: "simple Hindi in Devanagari script",
-  or: "simple Odia in Odia script",
+  hi: "simple Hindi written in Devanagari script, never in English letters",
+  or: "simple Odia written in Odia script (ଓଡ଼ିଆ ଅକ୍ଷର), never in English letters",
 };
 
 export const isMock = () => !process.env.PRUNE_API_KEY || process.env.MOCK_LLM === "1";
@@ -193,9 +193,32 @@ If "likely_if_condition_met" is non-empty, mention them as "you can probably get
 NEVER say that you cannot find or cannot tell any scheme yet, and never apologise for asking questions.
 If "next_question" is set, end with that one question, phrased naturally. Do not ask anything else.
 If there is nothing new, nothing likely and no question, briefly say the schemes shown on screen are the ones that match, and suggest the block office or a Common Service Centre to apply.`;
-  const { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 1024);
+  let { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 1024);
+  // Fast models sometimes write Hindi/Odia in English letters. Check the script and retry once.
+  if (!inRightScript(text, language)) {
+    const retry = await chat(
+      "reply",
+      `${system}\nIMPORTANT: Your previous answer used Latin (English) letters. Write the whole reply in ${SCRIPT_NAME[language]} script only.`,
+      JSON.stringify(facts),
+      false,
+      1024,
+    );
+    if (inRightScript(retry.text, language) || !text) ({ text, receipt } = retry);
+  }
   const clean = fixScript(text.trim(), language);
   return { text: firstTurn ? clean : stripGreeting(clean), receipt };
+}
+
+const SCRIPT_NAME: Record<Language, string> = { en: "Latin", hi: "Devanagari", or: "Odia" };
+const SCRIPT_RANGE: Partial<Record<Language, RegExp>> = { hi: /[\u0900-\u097F]/g, or: /[\u0B00-\u0B7F]/g };
+
+/** True when most letters are in the language's own script (scheme names in English are fine). */
+export function inRightScript(text: string, language: Language): boolean {
+  const range = SCRIPT_RANGE[language];
+  if (!range) return true;
+  const native = text.match(range)?.length ?? 0;
+  const latin = text.match(/[A-Za-z]/g)?.length ?? 0;
+  return native > latin;
 }
 
 /**

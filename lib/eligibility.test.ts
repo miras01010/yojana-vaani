@@ -118,3 +118,17 @@ describe("fixScript", () => {
     expect(fixScript("ਸਕ", "or")).toBe("ਸਕ");
   });
 });
+
+import { inRightScript } from "./llm";
+
+describe("inRightScript", () => {
+  it("rejects Odia written in English letters", () => {
+    expect(inRightScript("apnanku PM-KISAN yojana re barsaku ₹6,000 miliba", "or")).toBe(false);
+  });
+  it("accepts Odia script with English scheme names", () => {
+    expect(inRightScript("ଆପଣଙ୍କୁ PM-KISAN ଯୋଜନାରେ ବର୍ଷକୁ ₹6,000 ମିଳିବ", "or")).toBe(true);
+  });
+  it("always accepts English", () => {
+    expect(inRightScript("You can get PM-KISAN", "en")).toBe(true);
+  });
+});
