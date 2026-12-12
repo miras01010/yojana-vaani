@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+/data/*.jsonl
+/data/*.csv
+!/data/README.md
+.venv-adaption/
+/data/*.log
+/data/*.json
+__pycache__/
