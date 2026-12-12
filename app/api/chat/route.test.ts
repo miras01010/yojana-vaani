@@ -33,3 +33,27 @@ describe("/api/chat when Prune is unreachable", () => {
     expect(body.reply).toMatch(/[଀-୿]/);
   });
 });
+
+describe("/api/chat when Prune is down but Gnani's Evon is up", () => {
+  it("lets Evon write the English or Hindi reply; Odia keeps the fixed reply", async () => {
+    vi.stubEnv("GNANI_API_KEY", "test-gnani");
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://api.vachana.ai/v1/chat/completions")) {
+        return new Response(JSON.stringify({ choices: [{ message: { content: "You can get Kisan Credit Card." } }] }), { status: 200 });
+      }
+      return realFetch(url, init);
+    });
+    try {
+      const en = await ask("I am a farmer, 45 years old, with 2 acres of land", "en");
+      expect(en.body.reply).toBe("You can get Kisan Credit Card.");
+      expect(en.body.receipts[1].backup).toBe("gnani-evon");
+
+      const or = await ask("ମୁଁ ଜଣେ ଚାଷୀ, ମୋର ବୟସ ୫୦ ବର୍ଷ", "or");
+      expect(or.body.receipts[1].fallback).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubEnv("GNANI_API_KEY", "");
+    }
+  });
+});

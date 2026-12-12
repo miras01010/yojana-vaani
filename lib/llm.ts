@@ -2,6 +2,7 @@
 // The app only holds the Prune key; the Gemini key lives in Prune's vault.
 
 import OpenAI from "openai";
+import { evonChat, evonEnabled } from "./evon";
 import { cleanProfile, FIELD_GUIDE, QUESTION_HINTS } from "./profile";
 import type { Language, Profile, ProfileField, SchemeResult } from "./types";
 
@@ -30,6 +31,8 @@ export interface PruneReceipt {
   shield_blocked?: string;
   /** True when Prune could not be reached and the app answered with its offline fallback. */
   fallback?: boolean;
+  /** Set when Gemini through Prune failed and Gnani's Evon model answered instead. */
+  backup?: "gnani-evon";
 }
 
 /** Feature tags, so Prune's dashboard and receipts group spend by what the app was doing. */
@@ -262,6 +265,7 @@ export async function writeReply(
   firstTurn = false,
   alreadyTold: string[] = [],
   gender?: Profile["gender"],
+  opts: { skipPrune?: boolean } = {},
 ) {
   const told = new Set(alreadyTold);
   const allEligible = results.filter((r) => r.status === "eligible");
@@ -304,23 +308,37 @@ NEVER say that you cannot find or cannot tell any scheme yet, and never apologis
 If "next_question" is set, end with that one question, phrased naturally. Do not ask anything else.
 If "no_match" is true: kindly and plainly say that none of the "schemes_checked" schemes we check fits right now (say the number). Do not invent any other scheme. Suggest the government website myScheme, which lists many more schemes (in English write myscheme.gov.in; in Hindi or Odia write the name in that script, माईस्कीम / ମାଇସ୍କିମ୍, without the web address, because the link is shown on screen), or the nearest Common Service Centre or block office, where staff can check other schemes. Keep it hopeful, not apologetic.
 Otherwise, if there is nothing new, nothing likely and no question, briefly say the schemes shown on screen are the ones that match, and suggest the block office or a Common Service Centre to apply.`;
-  let { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 2048);
-  if (!text.trim()) ({ text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 2048, { noCache: true }));
-  // Fast models sometimes write Hindi/Odia in English letters. Check the script and retry
-  // up to twice; the second retry is worded differently so the gateway cache can't return
-  // the same reply. Keep whichever attempt has the fewest English letters.
-  for (let attempt = 1; attempt <= 2 && !inRightScript(text, language); attempt++) {
-    const retry = await chat(
-      "reply",
-      `${system}\nIMPORTANT (attempt ${attempt + 1}): the previous answer contained English (Latin) letters. Write the entire reply in ${SCRIPT_NAME[language]} script only, scheme names included.`,
-      JSON.stringify(facts),
-      false,
-      2048,
-    );
-    if (!text || latinShare(retry.text, language) < latinShare(text, language)) ({ text, receipt } = retry);
+  try {
+    // Prune already failed on this turn: go straight to the backup instead of waiting again.
+    if (opts.skipPrune) throw new Error("Prune unreachable on this turn");
+    let { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 2048);
+    if (!text.trim()) ({ text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 2048, { noCache: true }));
+    // Fast models sometimes write Hindi/Odia in English letters. Check the script and retry
+    // up to twice; the second retry is worded differently so the gateway cache can't return
+    // the same reply. Keep whichever attempt has the fewest English letters.
+    for (let attempt = 1; attempt <= 2 && !inRightScript(text, language); attempt++) {
+      const retry = await chat(
+        "reply",
+        `${system}\nIMPORTANT (attempt ${attempt + 1}): the previous answer contained English (Latin) letters. Write the entire reply in ${SCRIPT_NAME[language]} script only, scheme names included.`,
+        JSON.stringify(facts),
+        false,
+        2048,
+      );
+      if (!text || latinShare(retry.text, language) < latinShare(text, language)) ({ text, receipt } = retry);
+    }
+    const clean = fixScript(text.trim(), language);
+    return { text: firstTurn ? clean : stripGreeting(clean), receipt };
+  } catch (err) {
+    // Evon's Odia replies weren't good enough in testing, so Odia goes to the fixed offline reply.
+    if (!evonEnabled() || language === "or") throw err;
+    console.warn("reply via Prune failed, trying Gnani Evon:", (err instanceof Error ? err.message : String(err)).slice(0, 120));
+    const started = Date.now();
+    const { text, model } = await evonChat(system, JSON.stringify(facts), { maxTokens: 500 });
+    if (!text.trim()) throw err;
+    const clean = fixScript(text.trim(), language);
+    const receipt: PruneReceipt = { step: "reply", backup: "gnani-evon", routed_model: model, latency_ms: Date.now() - started };
+    return { text: firstTurn ? clean : stripGreeting(clean), receipt };
   }
-  const clean = fixScript(text.trim(), language);
-  return { text: firstTurn ? clean : stripGreeting(clean), receipt };
 }
 
 const SCRIPT_NAME: Record<Language, string> = { en: "Latin", hi: "Devanagari", or: "Odia" };

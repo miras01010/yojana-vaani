@@ -22,6 +22,7 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
   const blocked = receipts.filter((r) => r.shield_blocked).length;
   const features = [...new Set(receipts.map((r) => r.feature).filter(Boolean))];
   const offline = receipts.filter((r) => r.fallback && r.step === "reply").length;
+  const evon = receipts.filter((r) => r.backup === "gnani-evon").length;
 
   return (
     <section aria-label="AI gateway report" className="rounded-xl border border-line bg-white p-4 text-sm shadow-sm">
@@ -44,6 +45,11 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
         <p className="mt-1 text-xs text-muted">
           Prompt-injection guard: {guarded ? "on, blocks" : "off"}
           {blocked > 0 && <strong className="text-ink"> · {blocked} message{blocked > 1 ? "s" : ""} blocked</strong>}
+        </p>
+      )}
+      {evon > 0 && (
+        <p className="mt-1 text-xs text-muted">
+          Gemini unreachable: Gnani&apos;s Evon model answered {evon === 1 ? "one step" : `${evon} steps`} instead.
         </p>
       )}
       {offline > 0 && (
