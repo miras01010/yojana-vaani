@@ -7,7 +7,11 @@ import { writeReply } from "@/lib/llm";
 import { cleanProfile } from "@/lib/profile";
 import { rateLimit } from "@/lib/rate-limit";
 
-const Body = z.object({ profile: z.unknown(), language: z.enum(["en", "hi", "or"]) });
+const Body = z.object({
+  profile: z.unknown(),
+  language: z.enum(["en", "hi", "or"]),
+  askAgain: z.boolean().optional(), // false once the question limit is reached
+});
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -17,9 +21,10 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400 });
 
   try {
-    const results = checkAll(cleanProfile(parsed.data.profile));
-    const followUp = nextQuestion(results);
-    const reply = await writeReply(parsed.data.language, results, followUp);
+    const profile = cleanProfile(parsed.data.profile);
+    const results = checkAll(profile);
+    const followUp = parsed.data.askAgain === false ? undefined : nextQuestion(results);
+    const reply = await writeReply(parsed.data.language, results, followUp, false, [], profile.gender);
     return Response.json({ reply: reply.text, followUp: followUp ?? null, receipts: [reply.receipt] });
   } catch (err) {
     console.error("reply failed:", err instanceof Error ? err.message : err);

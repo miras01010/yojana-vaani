@@ -15,7 +15,12 @@ const Body = z.object({
   language: z.enum(["en", "hi", "or"]),
   profile: z.unknown().optional(),
   lastQuestion: z.enum(Object.keys(ProfileSchema.shape) as [ProfileField, ...ProfileField[]]).optional(),
+  questionsAsked: z.number().int().min(0).max(50).optional(),
+  alreadyTold: z.array(z.string().max(40)).max(50).optional(), // scheme ids already announced
 });
+
+/** After this many follow-up questions, stop asking and just summarise. */
+const MAX_QUESTIONS = 4;
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -37,8 +42,10 @@ export async function POST(req: Request) {
     const extracted = await extractAnswer(safeText, known, body.lastQuestion);
     const profile = { ...known, ...extracted.profile };
     const results = checkAll(profile);
-    const followUp = nextQuestion(results);
-    const reply = await writeReply(body.language, results, followUp);
+    const asked = body.questionsAsked ?? 0;
+    const followUp = asked < MAX_QUESTIONS ? nextQuestion(results) : undefined;
+    const firstTurn = Object.keys(known).length === 0 && asked === 0;
+    const reply = await writeReply(body.language, results, followUp, firstTurn, body.alreadyTold, profile.gender);
 
     const receipts: PruneReceipt[] = [extracted.receipt, reply.receipt];
     return Response.json({

@@ -39,13 +39,20 @@ function checkCondition(c: Condition, profile: Profile): RuleStatus {
 function checkRule(rule: Rule, profile: Profile): RuleResult {
   if ("anyOf" in rule) {
     const parts = rule.anyOf.map((c) => ({ c, s: checkCondition(c, profile) }));
-    if (parts.some((p) => p.s === "pass")) return { label: rule.label, status: "pass", missing: [] };
+    if (parts.some((p) => p.s === "pass")) return { label: rule.label, status: "pass", missing: [], openConditions: [] };
     const unknown = parts.filter((p) => p.s === "unknown");
-    if (unknown.length > 0) return { label: rule.label, status: "unknown", missing: unknown.map((p) => p.c.field) };
-    return { label: rule.label, status: "fail", missing: [] };
+    if (unknown.length > 0)
+      return {
+        label: rule.label,
+        status: "unknown",
+        missing: unknown.map((p) => p.c.field),
+        openConditions: unknown.map((p) => p.c.label),
+      };
+    return { label: rule.label, status: "fail", missing: [], openConditions: [] };
   }
   const status = checkCondition(rule, profile);
-  return { label: rule.label, status, missing: status === "unknown" ? [rule.field] : [] };
+  const open = status === "unknown";
+  return { label: rule.label, status, missing: open ? [rule.field] : [], openConditions: open ? [rule.label] : [] };
 }
 
 export function checkScheme(scheme: Scheme, profile: Profile): SchemeResult {
@@ -58,8 +65,19 @@ export function checkScheme(scheme: Scheme, profile: Profile): SchemeResult {
 
 const ORDER: Record<SchemeStatus, number> = { eligible: 0, maybe: 1, not_eligible: 2 };
 
+/** Fill in facts that follow from others, e.g. a man is not a widow or pregnant. */
+export function normalize(profile: Profile): Profile {
+  const p = { ...profile };
+  if (p.gender === "male") {
+    p.is_widow ??= false;
+    p.is_pregnant ??= false;
+  }
+  return p;
+}
+
 /** Check all schemes. Eligible first, then "maybe" (fewest unknowns first), then the rest. */
-export function checkAll(profile: Profile, schemes: Scheme[] = SCHEMES): SchemeResult[] {
+export function checkAll(input: Profile, schemes: Scheme[] = SCHEMES): SchemeResult[] {
+  const profile = normalize(input);
   const unknowns = (r: SchemeResult) => r.checks.filter((c) => c.status === "unknown").length;
   return schemes
     .map((s) => checkScheme(s, profile))

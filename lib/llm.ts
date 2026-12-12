@@ -127,34 +127,89 @@ export async function extractAnswer(utterance: string, known: Profile, lastQuest
 They may speak English, Hindi, Odia or a mix, possibly transcribed from speech.
 They were just asked: "${QUESTION_HINTS[lastQuestion]}" (field "${lastQuestion}").
 Return ONLY a JSON object with the fields below that the person clearly stated in this message, including the answer to that question.
-Never guess. Use the exact enum values.
+A short reply like "haan", "nahi", "yes", "no" answers that question.
+If the question was about a government job or income tax: "no" means govt_employee=false AND income_tax_payer=false;
+"yes" means set whichever one they name, or govt_employee=true if they don't say which.
+Never guess anything else. Use the exact enum values.
 
 Fields:
 ${FIELD_GUIDE}`;
   const { text, receipt } = await chat("extract", system, JSON.stringify({ already_known: known, message: utterance }), true, 1024);
-  return { profile: cleanProfile(parseJsonObject(text)), receipt };
+  return { profile: fillPairedAnswer(cleanProfile(parseJsonObject(text)), lastQuestion), receipt };
+}
+
+/** Government job and income tax are asked as one question, so a "no" answers both. */
+export function fillPairedAnswer(p: Profile, lastQuestion?: ProfileField): Profile {
+  if (lastQuestion !== "govt_employee" && lastQuestion !== "income_tax_payer") return p;
+  const out = { ...p };
+  if (out.govt_employee === false && out.income_tax_payer === undefined) out.income_tax_payer = false;
+  if (out.income_tax_payer === false && out.govt_employee === undefined) out.govt_employee = false;
+  return out;
 }
 
 /** Step 2: explain the rules-engine result in the person's language, short enough to be spoken. */
-export async function writeReply(language: Language, results: SchemeResult[], followUp?: ProfileField) {
-  const eligible = results.filter((r) => r.status === "eligible").slice(0, 4);
-  const maybe = results.filter((r) => r.status === "maybe").slice(0, 3);
+export async function writeReply(
+  language: Language,
+  results: SchemeResult[],
+  followUp?: ProfileField,
+  firstTurn = false,
+  alreadyTold: string[] = [],
+  gender?: Profile["gender"],
+) {
+  const told = new Set(alreadyTold);
+  const allEligible = results.filter((r) => r.status === "eligible");
+  const eligible = allEligible.filter((r) => !told.has(r.scheme.id)).slice(0, 3);
+  // "Likely": only one condition is still unknown, so we can name the scheme with an "if".
+  const likely = results
+    .filter((r) => r.status === "maybe")
+    .map((r) => ({ r, unknown: r.checks.filter((c) => c.status === "unknown") }))
+    .filter((x) => x.unknown.length === 1 && !told.has(x.r.scheme.id))
+    .slice(0, eligible.length ? 1 : 2);
   const facts = {
-    eligible: eligible.map((r) => ({ name: r.scheme.name, benefit: r.scheme.benefit })),
-    possibly_eligible_need_more_info: maybe.map((r) => r.scheme.name),
+    first_turn: firstTurn,
+    person_gender: gender ?? "unknown",
+    newly_eligible: eligible.map((r) => ({ name: r.scheme.name, benefit: r.scheme.benefit })),
+    already_mentioned_count: allEligible.filter((r) => told.has(r.scheme.id)).length,
+    likely_if_condition_met: likely.map((x) => ({
+      name: x.r.scheme.name,
+      benefit: x.r.scheme.benefit,
+      condition: x.unknown[0].openConditions.join(" or "),
+    })),
     next_question: followUp ? QUESTION_HINTS[followUp] : null,
   };
 
   if (isMock()) return { text: mockReply(language, facts), receipt: mockReceipt("reply") };
 
-  const system = `You are Yojana Saathi, a friendly helper who tells people in Odisha which government schemes they can get.
-Reply in ${LANGUAGE_NAME[language]}. The reply will be read aloud, so: no markdown, no lists, no emojis, short sentences, under 70 words.
-Use ONLY the facts given. Never add a scheme, amount or rule that is not in the facts.
-If "eligible" is non-empty, name those schemes and their main benefit briefly.
-If "next_question" is set, end by asking it, translated naturally. Ask only that one question.
-If nothing is eligible yet and there is no question, say so kindly and suggest visiting the block office or a Common Service Centre.`;
+  const system = `You are Yojana Saathi, a warm helper who tells people in Odisha which government schemes they can get.
+Reply in ${LANGUAGE_NAME[language]}. It will be read aloud: no markdown, no lists, no emojis, short sentences, under 50 words.
+Use ONLY the facts given. Never add a scheme, amount, age or rule that is not in the facts.
+Write every rupee amount exactly as in the facts, using digits (for example ₹436, ₹6,000, ₹2 lakh). Never convert amounts to words.
+Translate each "condition" naturally into the reply language without adding anything to it (keep its numbers exact). Never leave English words in a Hindi or Odia reply, except scheme names.
+Use grammar that matches person_gender. If it is unknown, use gender-neutral phrasing.
+If first_turn is true, start with one short greeting. If first_turn is false, do NOT greet at all; continue the conversation directly.
+If "newly_eligible" is non-empty, name those schemes and their main benefit in a few words.
+Do not repeat schemes already mentioned earlier.
+If "likely_if_condition_met" is non-empty, mention them as "you can probably get X, if <condition>".
+NEVER say that you cannot find or cannot tell any scheme yet, and never apologise for asking questions.
+If "next_question" is set, end with that one question, phrased naturally. Do not ask anything else.
+If there is nothing new, nothing likely and no question, briefly say the schemes shown on screen are the ones that match, and suggest the block office or a Common Service Centre to apply.`;
   const { text, receipt } = await chat("reply", system, JSON.stringify(facts), false, 1024);
-  return { text: text.trim(), receipt };
+  const clean = fixScript(text.trim(), language);
+  return { text: firstTurn ? clean : stripGreeting(clean), receipt };
+}
+
+/**
+ * Backstop: fast models occasionally slip a Gurmukhi letter into Hindi text (e.g. "ਸਕते").
+ * Indian scripts share one layout, so Gurmukhi U+0A00–0A7F maps to Devanagari U+0900–097F.
+ */
+export function fixScript(text: string, language: Language): string {
+  if (language !== "hi") return text;
+  return text.replace(/[\u0A00-\u0A7F]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x100));
+}
+
+/** Backstop: the model sometimes greets again mid-conversation. */
+export function stripGreeting(text: string): string {
+  return text.replace(/^(?:नमस्ते|नमस्कार|प्रणाम|ନମସ୍କାର|hello|hi|namaste)[^।.!?]*[।.!?]\s*/i, "").trim() || text;
 }
 
 // ---------- Mock mode: lets the whole app run before the keys are set up. ----------
@@ -197,6 +252,7 @@ function mockAnswer(t: string, lastQuestion?: ProfileField): Profile {
     if (/^(yes|haan|han|ha|हाँ|हां|ହଁ)/.test(s)) p[lastQuestion] = true;
     else if (/^(no|nahi|nahin|नहीं|ନା)/.test(s)) p[lastQuestion] = false;
   }
+  Object.assign(p, fillPairedAnswer(cleanProfile(p), lastQuestion));
   if (lastQuestion === "age" && p.age === undefined) {
     const n = s.match(/\d{1,3}/);
     if (n) p.age = Number(n[0]);
@@ -204,12 +260,15 @@ function mockAnswer(t: string, lastQuestion?: ProfileField): Profile {
   return cleanProfile(p);
 }
 
-function mockReply(language: Language, facts: { eligible: { name: string; benefit: string }[]; next_question: string | null }) {
-  const names = facts.eligible.map((e) => e.name).join(", ");
+function mockReply(
+  language: Language,
+  facts: { newly_eligible: { name: string }[]; likely_if_condition_met: { name: string }[]; next_question: string | null },
+) {
+  const names = [...facts.newly_eligible, ...facts.likely_if_condition_met].map((e) => e.name).join(", ");
   if (language === "hi") {
-    const a = names ? `आप इन योजनाओं के लिए पात्र लगते हैं: ${names}.` : "अभी कोई योजना पक्की नहीं हुई है.";
+    const a = names ? `आप इन योजनाओं के लिए पात्र लगते हैं: ${names}.` : "";
     return facts.next_question ? `${a} एक सवाल: ${facts.next_question}` : a;
   }
-  const a = names ? `You look eligible for: ${names}.` : "No scheme is confirmed yet.";
+  const a = names ? `You look eligible for: ${names}.` : "";
   return `[demo mode] ${facts.next_question ? `${a} One question: ${facts.next_question}` : a}`;
 }

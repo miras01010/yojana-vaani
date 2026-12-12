@@ -43,6 +43,7 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile>({});
   const [results, setResults] = useState<SchemeView[]>([]);
   const [lastQuestion, setLastQuestion] = useState<ProfileField | null>(null);
+  const [questionsAsked, setQuestionsAsked] = useState(0);
   const [receipts, setReceipts] = useState<PruneReceipt[]>([]);
   const [masked, setMasked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -81,13 +82,14 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean, language: lang, profile, lastQuestion: lastQuestion ?? undefined }),
+        body: JSON.stringify({ text: clean, language: lang, profile, lastQuestion: lastQuestion ?? undefined, questionsAsked, alreadyTold: results.filter((r) => r.status === "eligible").map((r) => r.id) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
       setProfile(data.profile);
       setResults(data.results);
       setLastQuestion(data.followUp);
+      if (data.followUp) setQuestionsAsked((n) => n + 1);
       setReceipts((r) => [...r, ...data.receipts]);
       setMasked((m) => [...new Set([...m, ...data.privacy.maskedLocally])]);
       setMessages((m) => [...m, { role: "bot", text: data.reply }]);
@@ -110,7 +112,7 @@ export default function Home() {
       const res = await fetch("/api/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile, language: next }),
+        body: JSON.stringify({ profile, language: next, askAgain: lastQuestion !== null }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -174,6 +176,7 @@ export default function Home() {
     setProfile({});
     setResults([]);
     setLastQuestion(null);
+    setQuestionsAsked(0);
     setNotice(null);
   }
 

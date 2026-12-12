@@ -67,3 +67,54 @@ describe("eligibility rules", () => {
     expect(["age", "govt_employee", "income_tax_payer", "gender", "occupation"]).toContain(q);
   });
 });
+
+import { fillPairedAnswer } from "./llm";
+
+describe("combined government job / income tax question", () => {
+  it("a 'no' answers both", () => {
+    expect(fillPairedAnswer({ govt_employee: false }, "govt_employee")).toEqual({ govt_employee: false, income_tax_payer: false });
+  });
+  it("a 'yes' to one does not change the other", () => {
+    expect(fillPairedAnswer({ govt_employee: true }, "govt_employee")).toEqual({ govt_employee: true });
+  });
+  it("does nothing for other questions", () => {
+    expect(fillPairedAnswer({ govt_employee: false }, "age")).toEqual({ govt_employee: false });
+  });
+});
+
+describe("open conditions", () => {
+  it("names only the still-open part of an either/or rule", () => {
+    const r = checkAll({ odisha_resident: true, age: 45, has_ration_card: true, govt_employee: false }).find(
+      (x) => x.scheme.id === "madhu-babu",
+    )!;
+    const open = r.checks.find((c) => c.status === "unknown")!.openConditions;
+    expect(open).toEqual(["Widow", "Disability of 40% or more"]);
+  });
+});
+
+import { stripGreeting } from "./llm";
+
+describe("conversation polish", () => {
+  it("a man is never asked about being a widow", () => {
+    const r = checkAll({ odisha_resident: true, gender: "male", age: 45, has_ration_card: true, govt_employee: false }).find(
+      (x) => x.scheme.id === "madhu-babu",
+    )!;
+    expect(r.checks.flatMap((c) => c.openConditions)).toEqual(["Disability of 40% or more"]);
+  });
+  it("strips a repeated greeting", () => {
+    expect(stripGreeting("नमस्ते। आपको पीएम किसान मिलेगा।")).toBe("आपको पीएम किसान मिलेगा।");
+    expect(stripGreeting("Hello there! You can get PM-KISAN.")).toBe("You can get PM-KISAN.");
+    expect(stripGreeting("आपको पीएम किसान मिलेगा।")).toBe("आपको पीएम किसान मिलेगा।");
+  });
+});
+
+import { fixScript } from "./llm";
+
+describe("fixScript", () => {
+  it("turns stray Gurmukhi letters in Hindi into Devanagari", () => {
+    expect(fixScript("पा ਸਕते हैं", "hi")).toBe("पा सकते हैं");
+  });
+  it("leaves other languages alone", () => {
+    expect(fixScript("ਸਕ", "or")).toBe("ਸਕ");
+  });
+});

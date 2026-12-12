@@ -70,6 +70,8 @@ export interface RuleResult {
   status: RuleStatus;
   /** Fields that would settle an unknown rule. */
   missing: ProfileField[];
+  /** For an unknown rule: the specific conditions still open (e.g. "Widow", not the whole group). */
+  openConditions: string[];
 }
 
 export type SchemeStatus = "eligible" | "maybe" | "not_eligible";

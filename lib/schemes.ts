@@ -93,7 +93,7 @@ export const SCHEMES: Scheme[] = [
     name: "Madhu Babu Pension Yojana (Odisha)",
     level: "Odisha",
     category: "pension",
-    benefit: "Monthly pension. The amount depends on age; it is ₹3,500 a month from age 80.",
+    benefit: "Monthly pension for older people, widows and people with disabilities. The amount depends on age.",
     rules: [
       odisha,
       {
