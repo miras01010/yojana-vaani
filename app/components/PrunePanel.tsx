@@ -19,6 +19,7 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
   const last = receipts[receipts.length - 1];
   const mock = receipts.every((r) => r.mock);
   const guarded = receipts.some((r) => r.injection_guard === "block");
+  const canary = receipts.some((r) => r.shield_canary_injected);
   const blocked = receipts.filter((r) => r.shield_blocked).length;
   const features = [...new Set(receipts.map((r) => r.feature).filter(Boolean))];
   const offline = receipts.filter((r) => r.fallback && r.step === "reply").length;
@@ -44,6 +45,7 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
       {!mock && (
         <p className="mt-1 text-xs text-muted">
           Prompt-injection guard: {guarded ? "on, blocks" : "off"}
+          {canary && " · instruction-leak canary on"}
           {blocked > 0 && <strong className="text-ink"> · {blocked} message{blocked > 1 ? "s" : ""} blocked</strong>}
         </p>
       )}

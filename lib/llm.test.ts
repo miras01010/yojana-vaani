@@ -48,3 +48,21 @@ describe("when Prune can't be reached", () => {
     expect(offlineReply("hi", results).text).toMatch(/[\u0900-\u097F]/); // Devanagari
   });
 });
+
+describe("pruneHeaders", () => {
+  it("guards the step that sees the person's words: injection block and canary", async () => {
+    const { pruneHeaders } = await import("./llm");
+    expect(pruneHeaders("extract")).toEqual({
+      "X-Prune-Feature-Id": "extract-facts",
+      "X-Prune-Injection": "block",
+      "X-Prune-Shield-Canary": "true",
+      "X-Prune-Shield-Canary-Block": "true",
+    });
+    expect(pruneHeaders("reply", true)).toEqual({ "X-Prune-Feature-Id": "write-reply", "X-Prune-Cache": "off" });
+  });
+
+  it("a canary leak is treated as a refusal of the message", () => {
+    const err = Object.assign(new Error("x"), { status: 403, headers: new Headers({ "x-prune-shield-code": "canary_leak" }) });
+    expect(shieldCode(err)).toBe("canary_leak");
+  });
+});

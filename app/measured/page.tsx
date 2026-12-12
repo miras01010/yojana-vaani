@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const REPO = "https://github.com/miras01010/yojana-vaani";
-const TESTS = 55;
+const TESTS = 57;
 
 function Tile({ value, label, note }: { value: string; label: string; note?: string }) {
   return (

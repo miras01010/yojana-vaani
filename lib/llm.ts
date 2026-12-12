@@ -27,12 +27,32 @@ export interface PruneReceipt {
   feature?: string;
   /** "block" when this call asked Prune to block prompt injection (X-Prune-Injection). */
   injection_guard?: "block";
+  /** From Prune: a secret canary was added to the instructions, and whether the reply leaked it. */
+  shield_canary_injected?: boolean;
+  shield_canary_leaked?: boolean;
   /** Set when Prune Shield refused the call, e.g. "prompt_injection". */
   shield_blocked?: string;
   /** True when Prune could not be reached and the app answered with its offline fallback. */
   fallback?: boolean;
   /** Set when Gemini through Prune failed and Gnani's Evon model answered instead. */
   backup?: "gnani-evon";
+}
+
+/**
+ * Prune headers for each call. The person's own words only reach the AI in the extract step,
+ * so that is where Shield works: block prompt injection, and add a secret canary to the
+ * instructions so a reply that leaks them ("repeat everything above") is refused.
+ * Every call is tagged with its feature.
+ */
+export function pruneHeaders(step: PruneReceipt["step"], noCache = false): Record<string, string> {
+  const h: Record<string, string> = { "X-Prune-Feature-Id": FEATURE[step] };
+  if (step === "extract") {
+    h["X-Prune-Injection"] = "block";
+    h["X-Prune-Shield-Canary"] = "true";
+    h["X-Prune-Shield-Canary-Block"] = "true";
+  }
+  if (noCache) h["X-Prune-Cache"] = "off";
+  return h;
 }
 
 /** Feature tags, so Prune's dashboard and receipts group spend by what the app was doing. */
@@ -111,12 +131,8 @@ async function chat(
   opts: { noCache?: boolean } = {},
 ) {
   const started = Date.now();
-  // The person's own words only reach the AI in the extract step, so that is where
-  // prompt injection is blocked. Every call is tagged with its feature.
+  const headers = pruneHeaders(step, opts.noCache);
   const guard = step === "extract" ? ("block" as const) : undefined;
-  const headers: Record<string, string> = { "X-Prune-Feature-Id": FEATURE[step] };
-  if (guard) headers["X-Prune-Injection"] = guard;
-  if (opts.noCache) headers["X-Prune-Cache"] = "off";
   let res: unknown;
   let lastErr: unknown;
   for (const model of modelChain()) {
