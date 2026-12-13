@@ -2,6 +2,16 @@
 
 **Tell it about your life. It tells you which government schemes you can get.**
 
+> **In 10 seconds:** a widow in a village near Puri says, in Odia, *"I'm 62, a widow, I have a ration card."* Yojana Vaani answers her **out loud in Odia**: she qualifies for the **Madhu Babu pension** and **free hospital treatment up to ₹5 lakh**. Then it gives her **one plan for applying** (papers, which office) and a **QR code her son can scan** at the service centre tomorrow.
+>
+> **Try it:** [yojanavaani.vercel.app](https://yojanavaani.vercel.app) (no login) · **Video:** [youtu.be/nWhAyhHl4Mw](https://youtu.be/nWhAyhHl4Mw) · **Numbers:** [how well it works](https://yojanavaani.vercel.app/how-well-it-works)
+>
+> - **21 Odisha + central schemes, 71 rules**, in **Odia, Hindi and English**, by voice
+> - **98.2%** exactly the right schemes on 55 test messages in five languages and mixes · **0** people wrongly told they qualify
+> - **The AI never decides.** It only listens for facts and explains; plain tested code decides. 13 trick messages: none changed a result.
+> - **End to end:** from *"what am I owed?"* to the papers, the office and a saved QR, with **no account and no database**
+> - **269 automated tests** · ArgosX **100/100** · every Prune receipt's signature checked in the app
+
 Odisha is **83% rural** (3.50 crore of its 4.20 crore people), and in rural Odisha only
 **61% of women can read** (Census 2011, via the [Odisha School & Mass Education Department](https://sme.odisha.gov.in/en/about-us/overview/literacy)).
 Schemes exist for exactly these families, but finding out which ones apply means reading
