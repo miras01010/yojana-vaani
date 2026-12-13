@@ -350,11 +350,33 @@ Otherwise, if there is nothing new, nothing likely and no question, briefly say 
     console.warn("reply via Prune failed, trying Gnani Evon:", (err instanceof Error ? err.message : String(err)).slice(0, 120));
     const started = Date.now();
     const { text, model } = await evonChat(system, JSON.stringify(facts), { maxTokens: 500 });
-    if (!text.trim()) throw err;
+    // Evon sometimes answers with a generic "how can I help?" that names nothing. Then the
+    // fixed offline reply, which always lists the right schemes, is the better answer.
+    if (!text.trim() || !namesTheFacts(text, facts)) throw err;
     const clean = fixScript(text.trim(), language);
     const receipt: PruneReceipt = { step: "reply", backup: "gnani-evon", routed_model: model, latency_ms: Date.now() - started };
     return { text: firstTurn ? clean : stripGreeting(clean), receipt };
   }
+}
+
+/**
+ * Does a backup reply actually use the facts? When there are schemes to tell, it must repeat at
+ * least one of their amounts (₹6,000, ₹2 lakh...). Turns with nothing to tell pass.
+ */
+export function namesTheFacts(
+  text: string,
+  facts: { newly_eligible: Array<{ benefit: string }>; likely_if_condition_met: Array<{ benefit: string }> },
+): boolean {
+  const benefits = [...facts.newly_eligible, ...facts.likely_if_condition_met].map((s) => s.benefit);
+  if (benefits.length === 0) return true;
+  const digits = (t: string) =>
+    t.replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x0966))
+      .replace(/[\u0B66-\u0B6F]/g, (d) => String(d.charCodeAt(0) - 0x0B66))
+      .replace(/(\d),(?=\d)/g, "$1");
+  const amounts = benefits.flatMap((b) => digits(b).match(/₹\s?\d+(?:\.\d+)?/g) ?? []).map((a) => a.replace(/₹\s?/, ""));
+  if (amounts.length === 0) return true;
+  const reply = digits(text);
+  return amounts.some((a) => new RegExp(`(^|[^\\d.])${a.replace(".", "\\.")}(?![\\d])`).test(reply));
 }
 
 const SCRIPT_NAME: Record<Language, string> = { en: "Latin", hi: "Devanagari", or: "Odia" };

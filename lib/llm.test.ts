@@ -66,3 +66,25 @@ describe("pruneHeaders", () => {
     expect(shieldCode(err)).toBe("canary_leak");
   });
 });
+
+describe("namesTheFacts (checks a backup reply before it is used)", () => {
+  const facts = (benefits: string[]) => ({ newly_eligible: benefits.map((benefit) => ({ benefit })), likely_if_condition_met: [] });
+  it("rejects a generic reply that names no scheme amount", async () => {
+    const { namesTheFacts } = await import("./llm");
+    const f = facts(["₹6,000 a year in three instalments", "Cashless hospital treatment up to ₹5 lakh per family a year"]);
+    expect(namesTheFacts("नमस्ते, मैं योजना वाणी हूँ। मैं आपकी मदद करने के लिए यहाँ हूँ।", f)).toBe(false);
+  });
+  it("accepts a reply that repeats an amount, in any digits or with commas dropped", async () => {
+    const { namesTheFacts } = await import("./llm");
+    const f = facts(["₹6,000 a year in three instalments", "About ₹1.2 lakh to build a pucca house"]);
+    expect(namesTheFacts("पीएम किसान में साल के ₹6,000 मिलते हैं।", f)).toBe(true);
+    expect(namesTheFacts("पीएम किसान में साल के ६००० रुपये मिलते हैं।", f)).toBe(true);
+    expect(namesTheFacts("You can get about ₹1.2 lakh for a house.", f)).toBe(true);
+    expect(namesTheFacts("You can get ₹12 for a house.", f)).toBe(false);
+  });
+  it("lets through turns with nothing to tell, or schemes without a rupee amount", async () => {
+    const { namesTheFacts } = await import("./llm");
+    expect(namesTheFacts("What work do you do?", facts([]))).toBe(true);
+    expect(namesTheFacts("You can get an e-Shram card.", facts(["Access to welfare schemes for unorganised workers"]))).toBe(true);
+  });
+});
