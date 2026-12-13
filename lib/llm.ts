@@ -3,6 +3,7 @@
 
 import OpenAI from "openai";
 import { evonChat, evonEnabled } from "./evon";
+import { verifyReceipt } from "./receipt-verify";
 import { cleanProfile, FIELD_GUIDE, QUESTION_HINTS } from "./profile";
 import type { Language, Profile, ProfileField, SchemeResult } from "./types";
 
@@ -30,6 +31,10 @@ export interface PruneReceipt {
   /** From Prune: a secret canary was added to the instructions, and whether the reply leaked it. */
   shield_canary_injected?: boolean;
   shield_canary_leaked?: boolean;
+  /** The model that answered (Prune's routed_model, or the model the response names). */
+  served_model?: string;
+  /** Prune's Ed25519 signature checked against its published key: true, false, or not checkable. */
+  signature_verified?: boolean;
   /** Set when Prune Shield refused the call, e.g. "prompt_injection". */
   shield_blocked?: string;
   /** True when Prune could not be reached and the app answered with its offline fallback. */
@@ -168,9 +173,14 @@ async function chat(
   // Prune adds its receipt as an extra field on the response.
   const raw = res as unknown as GatewayResponse;
   const meta = raw.prune_metadata ?? {};
+  // Check Prune's signature on the receipt exactly as Prune sent it, before anything is added.
+  const signature_verified = verifyReceipt(meta as Record<string, unknown>);
   const receipt: PruneReceipt = {
     ...meta,
-    routed_model: meta.routed_model ?? raw.modelVersion ?? raw.model,
+    signature_verified,
+    // Prune's own fields stay exactly as signed (routed_model is empty when Prune didn't reroute),
+    // so the receipt still verifies anywhere. The model that answered goes in its own field.
+    served_model: meta.routed_model ?? raw.modelVersion ?? raw.model,
     step,
     feature: FEATURE[step],
     injection_guard: guard,
@@ -354,7 +364,7 @@ Otherwise, if there is nothing new, nothing likely and no question, briefly say 
     // fixed offline reply, which always lists the right schemes, is the better answer.
     if (!text.trim() || !namesTheFacts(text, facts)) throw err;
     const clean = fixScript(text.trim(), language);
-    const receipt: PruneReceipt = { step: "reply", backup: "gnani-evon", routed_model: model, latency_ms: Date.now() - started };
+    const receipt: PruneReceipt = { step: "reply", backup: "gnani-evon", served_model: model, latency_ms: Date.now() - started };
     return { text: firstTurn ? clean : stripGreeting(clean), receipt };
   }
 }

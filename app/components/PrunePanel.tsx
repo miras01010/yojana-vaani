@@ -24,6 +24,9 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
   const features = [...new Set(receipts.map((r) => r.feature).filter(Boolean))];
   const offline = receipts.filter((r) => r.fallback && r.step === "reply").length;
   const evon = receipts.filter((r) => r.backup === "gnani-evon").length;
+  const signed = receipts.filter((r) => r.receipt_signature);
+  const verified = signed.filter((r) => r.signature_verified === true).length;
+  const failed = signed.filter((r) => r.signature_verified === false).length;
 
   return (
     <section aria-label="AI gateway report" className="rounded-xl border border-line bg-white p-4 text-sm shadow-sm">
@@ -49,6 +52,20 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
           {blocked > 0 && <strong className="text-ink"> · {blocked} message{blocked > 1 ? "s" : ""} blocked</strong>}
         </p>
       )}
+      {signed.length > 0 && (
+        <p className="mt-1 text-xs">
+          {failed === 0 && verified === signed.length ? (
+            <span className="font-semibold text-good">
+              ✓ {verified} of {signed.length} receipts signed by Prune and unchanged
+            </span>
+          ) : (
+            <span className="font-semibold text-bad">
+              {verified} of {signed.length} receipt signatures verified{failed > 0 ? `, ${failed} did not match` : ""}
+            </span>
+          )}
+          <span className="text-muted"> (Ed25519, checked on the server against Prune&apos;s published key)</span>
+        </p>
+      )}
       {evon > 0 && (
         <p className="mt-1 text-xs text-muted">
           Gemini unreachable: Gnani&apos;s Evon model answered {evon === 1 ? "one step" : `${evon} steps`} instead.
@@ -69,12 +86,31 @@ export function PrunePanel({ receipts, maskedLocally }: { receipts: PruneReceipt
           <Row k="step" v={last.step} />
           <Row k="feature" v={last.feature} />
           <Row k="shield" v={last.shield_blocked ? `blocked (${last.shield_blocked})` : undefined} />
-          <Row k="model" v={last.routed_model ?? last.original_model} />
+          <Row k="model" v={last.served_model ?? last.routed_model ?? last.original_model} />
           <Row k="optimizations" v={last.optimizations_applied?.join(", ")} />
           <Row k="latency" v={`${last.latency_ms} ms`} />
           <Row k="signature" v={last.receipt_signature} />
           <Row k="key id" v={last.receipt_signing_key_id} />
+          <Row k="signature check" v={last.signature_verified === true ? "valid" : last.signature_verified === false ? "did not match" : undefined} />
         </dl>
+        {last.receipt_signature && (
+          <p className="mt-2">
+            <button
+              type="button"
+              onClick={() => navigator.clipboard?.writeText(JSON.stringify(last, null, 2))}
+              className="hov rounded-full border border-indigo px-3 py-1 font-semibold text-indigo"
+            >
+              Copy this receipt
+            </button>{" "}
+            <span className="text-muted">
+              and paste it at{" "}
+              <a className="underline" href="https://www.withprune.com/verify" target="_blank" rel="noreferrer">
+                withprune.com/verify
+              </a>{" "}
+              to check it yourself.
+            </span>
+          </p>
+        )}
       </details>
     </section>
   );
