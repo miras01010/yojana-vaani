@@ -298,17 +298,9 @@ export default function Home() {
           />
           <div className="relative mx-auto max-w-[1200px] px-4 pt-10 pb-28 sm:px-8 lg:pt-16">
             <div className="rise max-w-[600px]">
-              <div className="inline-flex items-center gap-2 rounded-full bg-indigo/10 py-1.5 pr-3.5 pl-2 text-[15px] font-medium text-indigo">
-                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-indigo">
-                  <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e0a63a" strokeWidth="3">
-                    <path d="m5 12 5 5 9-10" />
-                  </svg>
-                </span>
-                {t.eyebrow}
-              </div>
-              <h1 className="font-display mt-5 text-[38px] leading-[1.15] tracking-tight text-indigo sm:text-[50px] lg:text-[54px]">
+              <h1 className="font-display text-[38px] leading-[1.15] tracking-tight text-indigo sm:text-[50px] lg:text-[54px]">
                 {t.heroA}
-                <em className="text-sindoor">{t.heroEm}</em>
+                <span className="text-sindoor">{t.heroEm}</span>
                 {t.heroB}
               </h1>
               <p className="mt-4 max-w-[480px] text-[18px] leading-relaxed text-[#4a3f33] sm:text-[20px]">{t.heroSub}</p>
