@@ -121,7 +121,7 @@ It's easy to write "the AI can't change a decision" in a README. I wanted proof,
 the code as a graph and asked it.
 
 - **Hosted:** the repo is indexed on [Graphify](https://graphify.com) (360 functions and files,
-  579 connections, built from commit `d154c37`). I asked it *"What can change an eligibility
+  579 connections, built from commit `9d9987e`). I asked it *"What can change an eligibility
   decision?"* It traced the path from the chat and reply routes through `checkAll()` →
   `normalize()` → `checkScheme()` → `checkRule()` → `checkCondition()`. Only the person's
   answers, the scheme rules and the rules code can change a decision. There's no AI call on that path.

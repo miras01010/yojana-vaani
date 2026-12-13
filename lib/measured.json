@@ -1,9 +1,9 @@
 {
   "measured_at": "2026-12-12T21:38:44.297Z",
-  "commit": "3f29fe7",
+  "commit": "5938825",
   "model_route": "Gemini via Prune",
   "extraction_measured_at": "2026-12-12T21:18:38.614Z",
-  "extraction_commit": "b9e0e75",
+  "extraction_commit": "6343dc7",
   "extraction": {
     "messages": 55,
     "skipped_network_errors": 3,
