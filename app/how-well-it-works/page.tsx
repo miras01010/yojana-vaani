@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const REPO = "https://github.com/miras01010/yojana-vaani";
-const TESTS = 59;
+const TESTS = 256;
 
 function Tile({ value, label, note }: { value: string; label: string; note?: string }) {
   return (
@@ -82,7 +82,7 @@ export default function HowWellItWorks() {
           </ol>
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
             <Tile value={String(SCHEMES.length)} label="schemes, each with its rules" note="Odisha and central, every one linked to its official source" />
-            <Tile value={String(TESTS)} label="automated tests" note="rules engine, privacy masking, application plan, translations" />
+            <Tile value={String(TESTS)} label="automated tests" note="every rule of all 21 schemes, 2,000 generated profiles, privacy, translations" />
             <Tile value="0" label="AI calls in the decision" note="checked with a Graphify code graph of the whole repo" />
           </div>
         </Section>

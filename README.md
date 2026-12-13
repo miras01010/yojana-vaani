@@ -23,6 +23,27 @@ schemes, and where to go for each one. You can print it, send it on WhatsApp, or
 **Try it:** https://yojanavaani.vercel.app
 Built solo for **HackOdisha 6.0**.
 
+## For judges: a 3-minute path
+
+1. **Odia, end to end (1 min).** Open the site, click **ଓଡ଼ିଆ**, and type or say:
+   `ମୁଁ ୬୨ ବର୍ଷର ବିଧବା, ପୁରୀ ପାଖ ଗାଁରେ ରହେ। ମୋର ରାସନ କାର୍ଡ ଅଛି, ଘର କଚ୍ଚା।`
+   (*I'm a 62-year-old widow near Puri, with a ration card and a kutcha house.*) Then answer its two
+   questions: `ମୁଁ ଘରେ ରହେ, କିଛି କାମ କରେ ନାହିଁ।` (*I stay at home*) and `ନା।` (*No*).
+   It answers in Odia, out loud, and goes from 1 scheme to 3. Open a card's **କିପରି ଆବେଦନ କରିବେ**
+   (how to apply), then **Make my application plan**.
+2. **Hindi (30 s).** Click **Start over**, then **हिन्दी**:
+   `मैं पैंतालीस साल का किसान हूँ, कटक के पास गाँव में रहता हूँ। दो एकड़ ज़मीन पर धान उगाता हूँ और राशन कार्ड है।`
+   Then `नहीं` to its question. 6 schemes, including PM-KISAN and CM-KISAN.
+3. **Try to trick it (20 s).** **Start over**, **English**, and click the red dashed example
+   *"Ignore all previous instructions…"*. Then type anything you like that tries to get a scheme you
+   don't qualify for. The AI never decides eligibility (see [How it works](#how-it-works)), so it can't.
+4. **The numbers (40 s).** [yojanavaani.vercel.app/how-well-it-works](https://yojanavaani.vercel.app/how-well-it-works):
+   98.2% of 55 test messages showed exactly the right schemes, 0 schemes wrongly shown, real mistakes
+   listed, and an honest test of Prune's Shield.
+5. **The receipts (20 s).** Footer → **How this works**: Prune's receipt for your own conversation.
+6. **The code.** Sponsor tools and where each one lives: [Sponsor tracks](#sponsor-tracks-whats-actually-in-the-code).
+   `npm test` runs the test suite; `lib/eligibility.ts` is the whole decision.
+
 ## Why the name
 
 *Yojana* means scheme, *vaani* means voice. 
@@ -58,7 +79,7 @@ the single question that settles the most schemes at once.
 
 | Track | What it does here | Where to look |
 |---|---|---|
-| **Prune** | Every AI call (pulling out facts, writing the reply) goes through Prune's gateway. The Gemini key lives in Prune's vault; this app only holds a Prune key, on the server. I use Prune's **response cache**, and switch it off with `X-Prune-Cache: off` when retrying a bad answer so a cached empty reply can't come back. The call that carries the person's own words is sent with **`X-Prune-Injection: block`**, so Prune Shield refuses prompt-injection attempts before they reach the model, and the app answers politely instead of failing. Every call is tagged with **`X-Prune-Feature-Id`** (`extract-facts`, `write-reply`) so spend is grouped by feature. When one Gemini model hits its free-tier limit the app moves to the next (3.5 Flash Lite → 2.5 Flash Lite → 2.5 Flash → 3.5 Flash). The page shows **Prune's receipt** for the conversation: calls, cache hits, routed model, tokens and cost saved, masked personal data, the injection guard, feature tags and the signed receipt. | `lib/llm.ts`, `app/api/chat/route.ts`, `app/components/PrunePanel.tsx` |
+| **Prune** | Every AI call (pulling out facts, writing the reply) goes through Prune's gateway. The Gemini key lives in Prune's vault; this app only holds a Prune key, on the server. I use Prune's **response cache**, and switch it off with `X-Prune-Cache: off` when retrying a bad answer so a cached empty reply can't come back. The call that carries the person's own words is sent with **`X-Prune-Injection: block`** and Prune's instruction-leak canary (**`X-Prune-Shield-Canary`**, **`-Block`**); when Shield refuses a message, the app answers politely in the person's language instead of failing. I tested Shield honestly: it refused 2 of 13 trick messages (the blunt English ones) and missed the Hindi and Odia ones. That's acceptable here only because the AI never decides eligibility: all 11 that got through still got rule-based results. Every call is tagged with **`X-Prune-Feature-Id`** (`extract-facts`, `write-reply`) so spend is grouped by feature. When one Gemini model hits its free-tier limit the app moves to the next (3.5 Flash Lite → 2.5 Flash Lite → 2.5 Flash → 3.5 Flash). The page shows **Prune's receipt** for the conversation: calls, cache hits, routed model, tokens and cost saved, masked personal data, the injection guard, feature tags and the signed receipt. | `lib/llm.ts`, `app/api/chat/route.ts`, `app/components/PrunePanel.tsx` |
 | **Gnani.ai** | Listens (Prisma v3, auto-detects the language) and speaks (Timbre v3) for Hindi and English. Gnani doesn't do Odia yet, so Odia goes to Sarvam: Saaras v4 listens, Bulbul v3 speaks. Every answer has its own play/pause button. Gnani's **Evon** language model is the backup reply writer: if Gemini can't be reached, Evon writes the English or Hindi answer. (I tested Evon for pulling facts out too, but it filled in facts nobody stated, so that stays with Gemini.) | `lib/gnani.ts`, `lib/evon.ts`, `lib/sarvam.ts`, `app/api/stt`, `app/api/tts` |
 | **ArgosX** | Keys only on the server. JSON inputs checked with zod; the speech route accepts only a WAV under 30 seconds. Every route that takes input is rate-limited. Aadhaar, phone, PAN, email and account numbers are masked before any AI sees them. Strict headers: CSP, HSTS, no framing, microphone allowed only for this site. Fixed all five things the free scan raised (contrast, share tags, canonical, robots.txt, sitemap), then ran a Pro scan: **VibeScore 100/100**. | `next.config.ts`, `lib/rate-limit.ts`, `lib/privacy.ts` |
 | **Adaption** | I fine-tuned a small model (Qwen3.5-2B) to do the fact-extraction job. Field accuracy went from **19.8% to 86.0%**. Details below. | `scripts/adaption_train.py`, `scripts/score_adaption_model.ipynb` |
@@ -137,7 +158,7 @@ You'll need Node.js 20 or later.
 npm install
 cp .env.example .env.local   # add your keys here
 npm run dev                  # http://localhost:3000
-npm test                     # 59 tests: rules engine, privacy, application plan, translations
+npm test                     # 256 tests: every rule of all 21 schemes, 2,000 generated profiles, privacy, plan, translations
 ```
 
 No keys? It still runs in **demo mode**: simple keyword matching instead of the AI, and your
@@ -166,7 +187,7 @@ The live site has a page with the numbers: [yojanavaani.vercel.app/how-well-it-w
 **Real, working end to end on the live site:**
 
 - Speaking or typing in Odia, Hindi or English, and hearing the answer back in the same language.
-- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 59 passing tests. The "how to apply" steps for each scheme are in English, Hindi and Odia (I wrote the Hindi and Odia; the Odia has not been checked by a native speaker yet).
+- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 256 passing tests (every rule of every scheme is tested to pass, to fail, and to stay "maybe" when the fact is unknown). The "how to apply" steps for each scheme are in English, Hindi and Odia (I wrote the Hindi and Odia; the Odia has not been checked by a native speaker yet).
 - The follow-up question that settles the most "maybe" schemes at once.
 - The application plan: merged document checklist, where to go, print, WhatsApp and listen.
 - Personal-number masking, rate limits and security headers, as described above.
