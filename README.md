@@ -25,6 +25,8 @@ Built solo for **HackOdisha 6.0**.
 
 ## For judges: a 3-minute path
 
+Slides: [docs/Yojana-Vaani.pptx](docs/Yojana-Vaani.pptx) (15 slides: problem, architecture, rules engine, demos, evaluation, latency and cost, tests).
+
 1. **Odia, end to end (1 min).** Open the site, click **ଓଡ଼ିଆ**, and type or say:
    `ମୁଁ ୬୨ ବର୍ଷର ବିଧବା, ପୁରୀ ପାଖ ଗାଁରେ ରହେ। ମୋର ରାସନ କାର୍ଡ ଅଛି, ଘର କଚ୍ଚା।`
    (*I'm a 62-year-old widow near Puri, with a ration card and a kutcha house.*) Then answer its two
@@ -177,6 +179,7 @@ browser's built-in voice instead of Gnani.
 | `lib/voice-client.ts` | Recording and playback in the browser |
 | `app/api/*` | Server routes: `chat`, `reply`, `stt`, `tts`, `config` |
 | `app/page.tsx` | The page itself |
+| `docs/Yojana-Vaani.pptx` | The presentation |
 
 ## How well it works
 
