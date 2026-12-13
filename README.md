@@ -4,7 +4,7 @@
 
 > **In 10 seconds:** a widow in a village near Puri says, in Odia, *"I'm 62, a widow, I have a ration card."* Yojana Vaani answers her **out loud in Odia**: she qualifies for the **Madhu Babu pension** and **free hospital treatment up to ₹5 lakh**. Then it gives her **one plan for applying** (papers, which office) and a **QR code her son can scan** at the service centre tomorrow.
 >
-> **Try it:** [yojanavaani.vercel.app](https://yojanavaani.vercel.app) (no login) · **Video:** [youtu.be/nWhAyhHl4Mw](https://youtu.be/nWhAyhHl4Mw) · **Numbers:** [how well it works](https://yojanavaani.vercel.app/how-well-it-works)
+> **Try it:** [yojanavaani.vercel.app](https://yojanavaani.vercel.app) (no login) · **Video:** [youtu.be/BkPLKahqy_g](https://youtu.be/BkPLKahqy_g) · **Numbers:** [how well it works](https://yojanavaani.vercel.app/how-well-it-works)
 >
 > - **21 Odisha + central schemes, 71 rules**, in **Odia, Hindi and English**, by voice
 > - **98.2%** exactly the right schemes on 55 test messages in five languages and mixes · **0** people wrongly told they qualify
