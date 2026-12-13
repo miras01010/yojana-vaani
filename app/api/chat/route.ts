@@ -8,7 +8,8 @@ import { extractAnswer, isMock, offlineExtract, offlineReply, ShieldBlocked, wri
 import { maskPII } from "@/lib/privacy";
 import { cleanProfile, ProfileSchema } from "@/lib/profile";
 import { rateLimit } from "@/lib/rate-limit";
-import type { Language, Profile, ProfileField, SchemeResult } from "@/lib/types";
+import type { Language, Profile, ProfileField } from "@/lib/types";
+import { toCards } from "@/lib/cards";
 
 const Body = z.object({
   text: z.string().trim().min(1).max(600),
@@ -25,23 +26,6 @@ const BLOCKED_REPLY: Record<Language, string> = {
   hi: "यह संदेश आपके बारे में जानकारी के बजाय AI के लिए एक निर्देश जैसा लगा, इसलिए मैंने इसे आगे नहीं भेजा। कृपया अपने बारे में बताइए: आपकी उम्र, काम और परिवार।",
   or: "ଏହି ବାର୍ତ୍ତାଟି ଆପଣଙ୍କ ବିଷୟରେ ସୂଚନା ବଦଳରେ AI ପାଇଁ ଏକ ନିର୍ଦ୍ଦେଶ ପରି ଲାଗିଲା, ତେଣୁ ମୁଁ ଏହାକୁ ଆଗକୁ ପଠାଇଲି ନାହିଁ। ଦୟାକରି ଆପଣଙ୍କ ବିଷୟରେ କୁହନ୍ତୁ: ଆପଣଙ୍କ ବୟସ, କାମ ଏବଂ ପରିବାର।",
 };
-
-function toCards(results: SchemeResult[]) {
-  return results.map((r) => ({
-    id: r.scheme.id,
-    name: r.scheme.name,
-    level: r.scheme.level,
-    category: r.scheme.category,
-    benefit: r.scheme.benefit,
-    yearlyCash: r.scheme.yearlyCash ?? null,
-    documents: r.scheme.documents,
-    howToApply: r.scheme.howToApply,
-    sourceUrl: r.scheme.sourceUrl,
-    caveat: r.scheme.caveat ?? null,
-    status: r.status,
-    checks: r.checks.map((c) => ({ label: c.label, status: c.status })),
-  }));
-}
 
 /** After this many follow-up questions, stop asking and just summarise. */
 const MAX_QUESTIONS = 4;

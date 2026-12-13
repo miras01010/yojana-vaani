@@ -16,6 +16,8 @@ import {
 } from "@/lib/voice-client";
 import { ApplyPlan } from "./components/ApplyPlan";
 import { PrunePanel } from "./components/PrunePanel";
+import { SAVE_T, SaveResult } from "./components/SaveResult";
+import { decodeSave } from "@/lib/save-link";
 import { SchemeCard, type SchemeView } from "./components/SchemeCard";
 import { EXAMPLES, LANG_LABEL, T, TRICK_EXAMPLE } from "./ui-text";
 
@@ -74,6 +76,43 @@ export default function Home() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  // Opened from a "Save my result" QR or link: rebuild the same results from the facts in the link.
+  useEffect(() => {
+    function openSaved() {
+      const saved = decodeSave(window.location.hash);
+      if (!saved) return;
+      // Take the facts out of the address bar so they don't linger in history or get re-shared by accident.
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      setLang(saved.lang);
+      setBusy(true);
+      fetch("/api/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: saved.profile, language: saved.lang, withCards: true }),
+      })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error);
+          setProfile(data.profile);
+          setResults(data.results);
+          setLastQuestion(data.followUp);
+          setQuestionsAsked(0);
+          setReceipts((r) => [...r, ...data.receipts]);
+          setMessages([
+            { role: "bot", text: SAVE_T[saved.lang].opened, id: nextId.current++ },
+            { role: "bot", text: data.reply, id: nextId.current++ },
+          ]);
+          requestAnimationFrame(() => document.getElementById("talk")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        })
+        .catch(() => setNotice("Could not open the saved result. Please try again."))
+        .finally(() => setBusy(false));
+    }
+    openSaved();
+    // Also when the link is pasted into a tab that already has the app open (only the # part changes).
+    window.addEventListener("hashchange", openSaved);
+    return () => window.removeEventListener("hashchange", openSaved);
+  }, []);
 
   useEffect(() => {
     if (messages.length === 0 && !busy) return;
@@ -563,6 +602,8 @@ export default function Home() {
               ))}
 
               <ApplyPlan schemes={eligible} lang={lang} />
+
+              {results.length > 0 && <SaveResult profile={profile} lang={lang} />}
 
               {maybe.length > 0 && (
                 <>

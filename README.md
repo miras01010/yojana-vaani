@@ -160,7 +160,7 @@ You'll need Node.js 20 or later.
 npm install
 cp .env.example .env.local   # add your keys here
 npm run dev                  # http://localhost:3000
-npm test                     # 263 tests: every rule of all 21 schemes, 2,000 generated profiles, privacy, plan, translations
+npm test                     # 269 tests: every rule of all 21 schemes, 2,000 generated profiles, privacy, plan, translations, saved links
 ```
 
 No keys? It still runs in **demo mode**: simple keyword matching instead of the AI, and your
@@ -190,7 +190,7 @@ The live site has a page with the numbers: [yojanavaani.vercel.app/how-well-it-w
 **Real, working end to end on the live site:**
 
 - Speaking or typing in Odia, Hindi or English, and hearing the answer back in the same language.
-- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 263 passing tests (every rule of every scheme is tested to pass, to fail, and to stay "maybe" when the fact is unknown). The "how to apply" steps for each scheme are in English, Hindi and Odia (I wrote the Hindi and Odia; the Odia has not been checked by a native speaker yet).
+- The 21 schemes, each with its rules, benefit, documents and official link, checked by code with 269 passing tests (every rule of every scheme is tested to pass, to fail, and to stay "maybe" when the fact is unknown). The "how to apply" steps for each scheme are in English, Hindi and Odia (I wrote the Hindi and Odia; the Odia has not been checked by a native speaker yet).
 - The follow-up question that settles the most "maybe" schemes at once.
 - The application plan: merged document checklist, where to go, print, WhatsApp and listen.
 - Personal-number masking, rate limits and security headers, as described above.
@@ -199,7 +199,7 @@ The live site has a page with the numbers: [yojanavaani.vercel.app/how-well-it-w
 
 - **It doesn't apply for you.** It tells you what you probably qualify for and how to apply. You still go to the office, CSC or website yourself.
 - **It isn't the final word.** The rules are simplified for a first check and the office running each scheme decides. Where public sources disagree, the card says so.
-- **Nothing is saved.** No accounts, no database. A conversation lives only in your open browser tab; refresh and it's gone. Your words are masked and sent to the AI to pull out facts, and recordings go to the speech service, but the app itself keeps nothing. You can print out the details or send it on WhatsApp though.
+- **Nothing is saved.** No accounts, no database. A conversation lives only in your open browser tab; refresh and it's gone. Your words are masked and sent to the AI to pull out facts, and recordings go to the speech service, but the app itself keeps nothing. You can print out the details or send it on WhatsApp though, or tap **Save my result** for a QR code that reopens the same results later: your answers are packed into the link itself (after the `#`, which browsers never send to a server), so it still needs no account or database. Anyone with the code can see those answers, and opening it clears them from the address bar.
 - **The fine-tuned model isn't what's running.** The live app uses Gemini because it's more accurate (95.5% vs 86.0%). The Adaption model is measured and ready, not deployed since that would require hosting it on some server.
 - **The Odia voice hasn't been tested with many real speakers.** It correctly transcribed a test recording but real voices, accents and noisy rooms are untested.
 - **Odia voice needs the optional Sarvam key.** Without it, Odia still works by typing. Sarvam use is capped per server to protect the free credit.
