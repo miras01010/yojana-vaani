@@ -40,7 +40,7 @@ Built solo for **HackOdisha 6.0**.
 4. **The numbers (40 s).** [yojanavaani.vercel.app/how-well-it-works](https://yojanavaani.vercel.app/how-well-it-works):
    98.2% of 55 test messages showed exactly the right schemes, 0 schemes wrongly shown, real mistakes
    listed, and an honest test of Prune's Shield.
-5. **The receipts (20 s).** Footer → **How this works**: Prune's receipt for your own conversation.
+5. **The receipts (20 s).** Footer → **How this works**: Prune's receipt for your own conversation, with "✓ signed by Prune and unchanged" (each Ed25519 signature is checked on the server).
 6. **The code.** Sponsor tools and where each one lives: [Sponsor tracks](#sponsor-tracks-whats-actually-in-the-code).
    `npm test` runs the test suite; `lib/eligibility.ts` is the whole decision.
 
